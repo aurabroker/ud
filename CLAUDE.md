@@ -140,6 +140,30 @@ więc wpis z wąskim źródłem dostaje pod nazwą -1600 plik węższy
 (w-pracy-duzo-wypadkow: 800×600 — za mało na dużą miniaturę w Discover). Do 21.10.2026 karta OG wskazywała plik, którego nie było, na 34
 stronach. Pilnuje tego `test/og.spec.js`.
 
+**Węzeł firmy w JSON-LD ma `logo`** (od 29.11.2026, po audycie Ahrefs
+„Organization schema missing or incomplete"): `LOGO` w `src/lib/seo.ts` to
+ten sam PNG co w mailach, `public/email/logo-utratadochodu.png` (621 × 132,
+białe tło) — nazwy plików w `public/email/` się nie zmienia, więc adres
+w danych strukturalnych nie zestarzeje się. Nowe logo = `scripts/email-logo.mjs`
+i wymiary w `LOGO`; `og.spec.js` porównuje je z plikiem.
+
+**„Czytaj dalej" pod wpisem (`powiazane()` w `src/lib/artykuly.ts`) ma na
+ostatnim miejscu sąsiada w kolejności dat** (najstarszy wpis wskazuje
+najnowszy). Do 29.11.2026 reguła brała wspólne tagi, a przy remisie najnowsze
+wpisy — 14 z 24 nie było polecanych pod żadnym innym, a sześć z nich miało
+w całym serwisie jeden link wewnętrzny, z `/blog/` (audyt Ahrefs z 28.11).
+Pozostałe miejsca: wspólne tagi, przy remisie wpis najbliższy w czasie.
+`artykuly.spec.js` pilnuje, żeby każdy wpis był polecany co najmniej raz.
+
+**Audyt Ahrefs (28.11.2026) — co jest szumem, a nie błędem:** 376 adresów
+`/wniosek/?zawod=…` (strony zawodów linkują dwoma: slug z szablonu i dopełniacz
+z `Kalkulator.svelte`; kreator parametru NIE czyta, kopie mają canonical na
+`/wniosek/`) mnoży „links to redirect", „nofollow internal links" i „only one
+incoming link" — przez link „Kup online" (`nofollow`, 302). „Redirected
+JavaScript" na 379 stronach to `turnstile/v0/api.js`, które Cloudflare
+przekierowuje na wersjonowany adres — ładujemy go spod stałego, jak każe
+dokumentacja. Właściciel 29.11 nie zdecydował się na zmianę linków do wniosku.
+
 ### Renderowanie zdjęcia — wzorzec obowiązkowy
 
 Nie używaj statycznych emoji ani placeholderów, gdy dostępne są URL-e zdjęć.

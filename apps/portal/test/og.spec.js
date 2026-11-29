@@ -95,6 +95,25 @@ test('wymiary podajemy tylko dla karty domyślnej, nie dla cudzego obrazka', () 
   expect(meta(html, 'og:image:width')).toEqual([]);
 });
 
+test('firma w danych strukturalnych ma logo — plik PNG, który istnieje i ma podane wymiary', async () => {
+  // Audyt Ahrefs z 28.11.2026: „Organization schema missing or incomplete".
+  // Logo to ten sam plik co w mailach (public/email/, nazwy się nie zmienia).
+  for (const sciezka of ['index.html', 'o-nas/index.html', 'blog/index.html', 'programista/index.html']) {
+    const html = readFileSync(join(DIST, sciezka), 'utf8');
+    const wezly = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1])['@graph'];
+    const firma = wezly.find((w) => w['@id'] === `${SERWIS}/#organizacja`);
+    expect(firma, `${sciezka}: brak węzła firmy`).toBeTruthy();
+    expect(firma.logo?.['@type'], sciezka).toBe('ImageObject');
+    expect(firma.logo.url, sciezka).toMatch(new RegExp(`^${SERWIS}/.+\\.png$`));
+    expect(firma.image, `${sciezka}: image ma wskazywać logo`).toEqual({ '@id': firma.logo['@id'] });
+    const plik = join(DIST, new URL(firma.logo.url).pathname);
+    expect(existsSync(plik), `${sciezka}: brak pliku ${plik}`).toBe(true);
+    const { width, height } = await sharp(plik).metadata();
+    expect([firma.logo.width, firma.logo.height], `${sciezka}: wymiary w JSON-LD inne niż pliku`).toEqual([width, height]);
+    expect(Math.min(width, height), 'Google chce co najmniej 112 px').toBeGreaterThanOrEqual(112);
+  }
+});
+
 test.describe('wpisy bazy wiedzy', () => {
   const strony = artykuly.map((a) => ({
     a,

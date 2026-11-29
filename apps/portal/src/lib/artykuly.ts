@@ -195,15 +195,34 @@ export const ARTYKULY: Artykul[] = dane.artykuly
 
 export const artykul = (slug: string) => ARTYKULY.find((a) => a.slug === slug);
 
-/** Powiązane wpisy — najpierw po wspólnym tagu, potem po dacie. */
+/**
+ * Powiązane wpisy („Czytaj dalej" pod artykułem).
+ *
+ * Do 29.11.2026 brało wspólne tagi, a przy remisie — najnowsze. Skutek: sześć
+ * starszych wpisów nie trafiało do żadnej listy i miało jeden link wewnętrzny,
+ * z /blog/ (audyt Ahrefs 28.11.2026, „only one dofollow incoming internal
+ * link"). Teraz ostatnie miejsce zawsze dostaje SĄSIAD — kolejny starszy wpis,
+ * a najstarszy wskazuje najnowszy. Każdy wpis jest więc sąsiadem dokładnie
+ * jednego innego i ma co najmniej jeden link spoza listy bloga, niezależnie od
+ * tagów. Pozostałe miejsca: najwięcej wspólnych tagów, przy remisie wpis
+ * najbliższy w czasie (nie najnowszy), żeby i tu stare wpisy miały szansę.
+ * Pilnuje tego artykuly.spec.js.
+ */
 export function powiazane(slug: string, ile = 3): Artykul[] {
-  const ten = artykul(slug);
-  if (!ten) return ARTYKULY.slice(0, ile);
+  const i = ARTYKULY.findIndex((a) => a.slug === slug);
+  if (i < 0) return ARTYKULY.slice(0, ile);
+  const ten = ARTYKULY[i];
+  const inne = ARTYKULY.length - 1;
+  if (inne <= 0 || ile <= 0) return [];
+  const sasiad = ARTYKULY[(i + 1) % ARTYKULY.length];
   const wspolny = (a: Artykul) => a.tagi.filter((t) => ten.tagi.includes(t)).length;
-  return ARTYKULY
-    .filter((a) => a.slug !== slug)
-    .sort((a, b) => wspolny(b) - wspolny(a) || b.opublikowano.localeCompare(a.opublikowano))
-    .slice(0, ile);
+  const odleglosc = (a: Artykul) => Math.abs(ARTYKULY.indexOf(a) - i);
+  const reszta = ARTYKULY
+    .filter((a) => a !== ten && a !== sasiad)
+    .sort((a, b) => wspolny(b) - wspolny(a) || odleglosc(a) - odleglosc(b)
+      || b.opublikowano.localeCompare(a.opublikowano))
+    .slice(0, Math.min(ile, inne) - 1);
+  return [...reszta, sasiad];
 }
 
 /**

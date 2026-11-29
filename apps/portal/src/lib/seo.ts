@@ -22,6 +22,17 @@ export function abs(sciezka: string): string {
   return new URL(sciezka, SERWIS.url).href;
 }
 
+/**
+ * Logo firmy w danych strukturalnych — ten sam PNG co w mailach
+ * (scripts/email-logo.mjs: znak i napis, białe tło, 621 × 132). Google bierze
+ * do `logo` plik rastrowy co najmniej 112 × 112 px, który dobrze wygląda na
+ * białym tle; SVG z favicon.svg nie wszędzie przechodzi. Nazwy pliku nie
+ * zmieniamy (public/email/ — patrz „Newsletter" w CLAUDE.md), więc adres
+ * w danych strukturalnych też się nie zestarzeje. Brak pola zgłaszał audyt
+ * Ahrefs 28.11.2026 („Organization schema missing or incomplete").
+ */
+export const LOGO = { sciezka: '/email/logo-utratadochodu.png', szerokosc: 621, wysokosc: 132 } as const;
+
 /** Węzeł organizacji — referencjonowany przez wszystkie pozostałe. */
 export function organizacja() {
   return {
@@ -30,6 +41,16 @@ export function organizacja() {
     name: SERWIS.nazwa,
     legalName: FIRMA.nazwaPelna,
     url: SERWIS.url,
+    logo: {
+      '@type': 'ImageObject',
+      '@id': `${SERWIS.url}/#logo`,
+      url: abs(LOGO.sciezka),
+      contentUrl: abs(LOGO.sciezka),
+      width: LOGO.szerokosc,
+      height: LOGO.wysokosc,
+      caption: SERWIS.nazwa,
+    },
+    image: { '@id': `${SERWIS.url}/#logo` },
     telephone: FIRMA.telefon,
     email: FIRMA.email,
     address: {

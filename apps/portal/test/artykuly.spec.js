@@ -169,3 +169,26 @@ test('kafel z „ZUS" nad tytułem pokazuje też słowo kluczowe artykułu', () 
   // Samo „ZUS" nie zostało na żadnym kaflu.
   expect(napisy.filter((n) => n === 'ZUS')).toEqual([]);
 });
+
+test('„Czytaj dalej" pod każdym wpisem prowadzi do innych wpisów i nie zostawia żadnego bez linku', () => {
+  // Do 29.11.2026 lista brała wspólne tagi, a przy remisie najnowsze wpisy —
+  // sześć starszych nie trafiało do żadnej listy i miało jeden link
+  // wewnętrzny, z /blog/ (audyt Ahrefs z 28.11.2026). Teraz ostatnie miejsce
+  // ma sąsiad w kolejności dat (powiazane() w lib/artykuly.ts).
+  const slugi = new Set(strony.map((s) => s.slug));
+  const wskazania = new Map([...slugi].map((s) => [s, 0]));
+  for (const { slug, html } of strony) {
+    const sekcja = html.match(/<h2[^>]*>Czytaj dalej<\/h2>(.*?)<\/section>/s)?.[1];
+    expect(sekcja, `„${slug}" — brak sekcji „Czytaj dalej"`).toBeTruthy();
+    const cele = [...sekcja.matchAll(/href="\/blog\/([^/"]+)\/"/g)].map((m) => m[1]);
+    expect(cele.length, `„${slug}" — ${cele.length} wpisów zamiast 3`).toBe(Math.min(3, slugi.size - 1));
+    expect(new Set(cele).size, `„${slug}" — powtórzony wpis: ${cele.join(', ')}`).toBe(cele.length);
+    expect(cele, `„${slug}" poleca sam siebie`).not.toContain(slug);
+    for (const c of cele) {
+      expect(slugi.has(c), `„${slug}" poleca nieistniejący wpis „${c}"`).toBe(true);
+      wskazania.set(c, wskazania.get(c) + 1);
+    }
+  }
+  const bezWskazania = [...wskazania].filter(([, n]) => n === 0).map(([s]) => s);
+  expect(bezWskazania, `wpisy, których nie poleca żaden inny: ${bezWskazania.join(', ')}`).toEqual([]);
+});
