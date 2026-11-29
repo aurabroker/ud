@@ -68,7 +68,7 @@ const PESEL = '90010112349';
 /** Progi. Przekroczenie któregokolwiek kończy się czerwonym wynikiem. */
 const PROGI = {
   wczytanie: 3000,      // ms, DOMContentLoaded
-  hydratacja: 3000,     // ms, od wejścia do pierwszego pola kreatora
+  hydratacja: 3000,     // ms, od wejścia do kreatora, który reaguje (po hydracji wyspy)
   javascript: 500,      // kB przesłane
   odpowiedzP95: 2500,   // ms, funkcja brzegowa
   bledySerwera: 0,      // liczba odpowiedzi 5xx
@@ -163,10 +163,32 @@ async function wypelnijWidoczne(page) {
   });
 }
 
+/**
+ * Kreator jest gotowy dopiero po hydracji wyspy, nie wtedy, gdy w HTML-u stoi pole.
+ *
+ * Krok „kontakt" przychodzi wyrenderowany po stronie serwera, więc
+ * `input[name="fullName"]` jest widoczny, zanim dojdzie JS kreatora, a „Dalej"
+ * kliknięte w tej chwili nie robi nic. 29.11.2026 brama raz na kilka przebiegów
+ * trafiła w to okno i padła na „brak pola PESEL" — odtwarzalne zawsze, gdy pliki
+ * `/_astro/` przychodzą 400 ms później. Do tego dnia „kreator gotowy do pisania"
+ * w części A mierzył samo pojawienie się pola z HTML-a, nie gotowość kreatora.
+ *
+ * Astro zdejmuje z `<astro-island>` atrybut `ssr` po hydracji. Pole spoza wyspy
+ * (gdyby kreator przestał nią być) liczy się jako gotowe od razu.
+ */
+async function kreatorGotowy(page, timeout) {
+  await page.waitForSelector('input[name="fullName"]', { timeout });
+  await page.waitForFunction(() => {
+    const pole = document.querySelector('input[name="fullName"]');
+    const wyspa = pole?.closest('astro-island');
+    return Boolean(pole) && !(wyspa && wyspa.hasAttribute('ssr'));
+  }, null, { timeout });
+}
+
 async function przejdzKreator(page) {
   // Krok „kontakt" jest pierwszy: imię, e-mail, telefon (zgoda na kontakt jest
   // opcjonalna i niczego nie blokuje). Dopiero potem „dane" z PESEL-em.
-  await page.waitForSelector('input[name="fullName"]', { timeout: 15000 });
+  await kreatorGotowy(page, 15000);
   await page.fill('input[name="fullName"]', 'Jan Kowalski');
   await page.fill('input[name="email"]', 'jan.kowalski@example.com');
   await page.fill('input[name="phone"]', '500100200');
@@ -234,7 +256,7 @@ console.log('A. Wydajność strony wniosku');
   await page.goto(ADRES, { waitUntil: 'domcontentloaded' });
   const wczytanie = Date.now() - start;
 
-  await page.waitForSelector('input[name="fullName"]', { timeout: 20000 });
+  await kreatorGotowy(page, 20000);
   const hydratacja = Date.now() - start;
 
   zapisz('A', 'wczytanie strony', wczytanie <= PROGI.wczytanie, `${wczytanie} ms / próg ${PROGI.wczytanie}`);

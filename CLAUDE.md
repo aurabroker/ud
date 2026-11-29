@@ -150,10 +150,12 @@ i wymiary w `LOGO`; `og.spec.js` porównuje je z plikiem.
 **„Czytaj dalej" pod wpisem (`powiazane()` w `src/lib/artykuly.ts`) ma na
 ostatnim miejscu sąsiada w kolejności dat** (najstarszy wpis wskazuje
 najnowszy). Do 29.11.2026 reguła brała wspólne tagi, a przy remisie najnowsze
-wpisy — 14 z 24 nie było polecanych pod żadnym innym, a sześć z nich miało
+wpisy — 14 z 22 nie było polecanych pod żadnym innym, a sześć z nich miało
 w całym serwisie jeden link wewnętrzny, z `/blog/` (audyt Ahrefs z 28.11).
 Pozostałe miejsca: wspólne tagi, przy remisie wpis najbliższy w czasie.
 `artykuly.spec.js` pilnuje, żeby każdy wpis był polecany co najmniej raz.
+Między tytułem a zajawką w karcie stoi `{' '}` — bez niego w `.md` wszystkie
+66 odnośników sklejało w „…czy ZUS?Sprawdź…" (ten sam test).
 
 **Audyt Ahrefs (28.11.2026) — co jest szumem, a nie błędem:** 376 adresów
 `/wniosek/?zawod=…` (strony zawodów linkują dwoma: slug z szablonu i dopełniacz

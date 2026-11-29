@@ -192,3 +192,26 @@ test('„Czytaj dalej" pod każdym wpisem prowadzi do innych wpisów i nie zosta
   const bezWskazania = [...wskazania].filter(([, n]) => n === 0).map(([s]) => s);
   expect(bezWskazania, `wpisy, których nie poleca żaden inny: ${bezWskazania.join(', ')}`).toEqual([]);
 });
+
+test('„Czytaj dalej" w pliku .md — tytuł i zajawka polecanego wpisu nie są sklejone', () => {
+  // Do 29.11.2026 w szablonie </h3><p> stały bez odstępu, a integracja
+  // markdownowa spłaszcza odnośnik do jednej linii — wszystkie 66 odnośników
+  // w .md wyglądały jak „…czy ZUS?Sprawdź, kiedy…" (sprawdzone na żywej
+  // stronie). Odstęp daje `{' '}` w blog/[slug]/index.astro.
+  const tytuly = new Map(zrzut.artykuly.map((a) => [a.slug, a.tytul ?? a.title]));
+  let sprawdzonych = 0;
+  for (const { slug } of strony) {
+    const md = readFileSync(join(DIST, slug, 'index.md'), 'utf8');
+    const sekcja = md.split(/^#+ Czytaj dalej\s*$/m)[1];
+    expect(sekcja, `„${slug}/index.md" — brak sekcji „Czytaj dalej"`).toBeTruthy();
+    for (const m of sekcja.matchAll(/\[([^\]]+)\]\(https:\/\/utratadochodu\.pl\/blog\/([^/)]+)\/\)/g)) {
+      const [, tekst, cel] = m;
+      const tytul = tytuly.get(cel);
+      expect(tytul, `„${slug}" poleca wpis spoza artykuly.json: ${cel}`).toBeTruthy();
+      expect(tekst.startsWith(tytul), `„${slug}" → ${cel}: tekst odnośnika nie zaczyna się tytułem: ${tekst.slice(0, 80)}`).toBe(true);
+      expect(tekst.slice(tytul.length), `„${slug}" → ${cel}: tytuł sklejony z zajawką: ${tekst.slice(0, 90)}`).toMatch(/^\s+\S/);
+      sprawdzonych += 1;
+    }
+  }
+  expect(sprawdzonych).toBe(strony.length * Math.min(3, strony.length - 1));
+});
