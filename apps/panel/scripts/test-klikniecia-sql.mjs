@@ -13,11 +13,18 @@
  *     w zwiniętych miejscach; kliknięcia sprzed migracji (`platne` NULL) to
  *     „—", nie zero.
  *
+ * Etap 1b (migracja …_klikniecia_wejscie_odsylacz.sql): trzeci stan — kolumny
+ * `wejscie`, `odsylacz`, `utm_source` z CHECK-ami sprawdzonymi na prawdziwym
+ * Postgresie (test portalu czyta je tylko jako tekst) i funkcja
+ * `ud_klikniecia_wejscia` do drugiej tabeli na stronie.
+ *
  * Wymaga binariów Postgresa (lib/pg-tymczasowy.mjs) — bez nich kończy się
  * błędem, nie zielonym wynikiem.
  */
 import assert from 'node:assert/strict';
-import { uruchomKlaster, wczytaj } from './lib/pg-tymczasowy.mjs';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { uruchomKlaster, wczytaj, migracja } from './lib/pg-tymczasowy.mjs';
 import { klikniecia, odTygodnia, dzisWPolsce, MIEJSC, POZOSTALE } from '../src/lib/klikniecia.js';
 
 const PRZED = [
@@ -26,6 +33,11 @@ const PRZED = [
   'supabase/migrations/20261111130946_klikniecia_tabela.sql',
 ];
 const MIGRACJA_REKLAMY = 'supabase/migrations/20261120100000_klikniecia_zrodlo_reklamy.sql';
+// Po końcówce nazwy: numer wersji zmieni się, gdy baza nada własny.
+// KLIKNIECIA_MIGRACJA podmienia plik (testy mutacyjne: pogorszona migracja = czerwono).
+const MIGRACJA_WEJSCIA = process.env.KLIKNIECIA_MIGRACJA
+  ? readFileSync(resolve(process.env.KLIKNIECIA_MIGRACJA), 'utf8')
+  : wczytaj(migracja('klikniecia_wejscie_odsylacz'));
 
 let klaster;
 try {
@@ -40,8 +52,15 @@ const sql = (q) => {
   return r.stdout.trim();
 };
 // Jak PostgREST: zbiór wierszy funkcji jako tablica obiektów JSON.
-const tabela = () => JSON.parse(sql(`select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb)
-  from public.ud_klikniecia_tabela('${odTygodnia(dzisWPolsce())}'::date, ${MIEJSC}) t`));
+const tabela = (od = odTygodnia(dzisWPolsce())) => JSON.parse(sql(`select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb)
+  from public.ud_klikniecia_tabela('${od}'::date, ${MIEJSC}) t`));
+const wejscia = (ile = 20, od = odTygodnia(dzisWPolsce())) => JSON.parse(sql(`select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb)
+  from public.ud_klikniecia_wejscia('${od}'::date, ${ile}) t`));
+/** Czy baza przyjmie wiersz z taką wartością kolumny (CHECK na prawdziwym Postgresie). */
+const przyjmie = (kolumna, wartosc) => klaster.psql(
+  `begin; insert into public.ud_klikniecia (cel, zrodlo, ${kolumna}) values ('leadenhall', 'check', ${
+    wartosc === null ? 'null' : `'${wartosc.replace(/'/g, "''")}'`}); rollback;`).status === 0;
+const suma = (wiersze) => wiersze.reduce((s, w) => s + w.klikniec, 0);
 
 let ok = 0;
 const bledy = [];
@@ -118,6 +137,152 @@ try {
     assert.equal(k.niezmierzone, false);
     assert.ok(k.rzedy.every((r) => !r.reklamy.startsWith('≥') && r.reklamy !== '—'), JSON.stringify(k.rzedy));
     assert.equal(k.reklamy, String(k.zReklamy));
+  });
+
+  /* ── Etap 1b: strona wejścia, domena odsyłacza, utm_source ─────────────── */
+
+  // Jak w Supabase: nowe funkcje w public dostają EXECUTE dla anon i authenticated
+  // wprost. Bez tego `revoke … from public` wyglądałoby na wystarczające.
+  sql('alter default privileges in schema public grant execute on functions to anon, authenticated, service_role');
+  const przedMigracja = tabela();
+
+  await test('przed migracją 1b: funkcji ud_klikniecia_wejscia nie ma, kolumn też nie', () => {
+    assert.equal(sql(`select count(*) from pg_proc where proname = 'ud_klikniecia_wejscia'`), '0');
+    assert.equal(sql(`select count(*) from information_schema.columns where table_name = 'ud_klikniecia'
+                       and column_name in ('wejscie', 'odsylacz', 'utm_source')`), '0');
+  });
+
+  sql(`begin; ${MIGRACJA_WEJSCIA} commit;`);
+  // Drugi raz: migracja jest idempotentna (supabase db push może ją powtórzyć).
+  sql(`begin; ${MIGRACJA_WEJSCIA} commit;`);
+
+  await test('migracja 1b: trzy kolumny z NULL-em, dokładnie trzy nowe CHECK-i (także po drugim zastosowaniu)', () => {
+    assert.equal(sql(`select string_agg(column_name || ':' || is_nullable || ':' || coalesce(column_default, '-'), ',' order by column_name)
+                        from information_schema.columns where table_name = 'ud_klikniecia'
+                         and column_name in ('wejscie', 'odsylacz', 'utm_source')`),
+    'odsylacz:YES:-,utm_source:YES:-,wejscie:YES:-');
+    assert.equal(sql(`select string_agg(conname, ',' order by conname) from pg_constraint
+                       where conrelid = 'public.ud_klikniecia'::regclass and contype = 'c'
+                         and conname in ('ud_klikniecia_wejscie_ksztalt', 'ud_klikniecia_odsylacz_ksztalt', 'ud_klikniecia_utm_source_ksztalt')`),
+    'ud_klikniecia_odsylacz_ksztalt,ud_klikniecia_utm_source_ksztalt,ud_klikniecia_wejscie_ksztalt');
+    assert.equal(sql(`select count(*) from public.ud_klikniecia where wejscie is not null or odsylacz is not null or utm_source is not null`), '0');
+  });
+
+  await test('migracja 1b: tabela tydzień × miejsce daje te same liczby co przed nią', () => {
+    assert.deepEqual(klikniecia(tabela()), klikniecia(przedMigracja));
+  });
+
+  await test('CHECK wejscie: ścieżka małymi literami, do 151 znaków, bez „//" — na prawdziwym Postgresie', () => {
+    for (const ok of ['/', '/blog/x/', '/uk/wniosek/', '/a_b-c/1', `/${'a'.repeat(150)}`, null]) {
+      assert.equal(przyjmie('wejscie', ok), true, `powinno przejść: ${ok}`);
+    }
+    for (const zle of ['', 'blog/x/', '/A/', '/Blog/x/', '//x/', '/a//b/', '/a.b', '/a?b=1', '/a#b', '/a b', '/ą/',
+      `/${'a'.repeat(151)}`, '/a\nb', 'https://utratadochodu.pl/blog/', 'javascript:alert(1)', '/a\n']) {
+      assert.equal(przyjmie('wejscie', zle.replace(/\\n/g, '\n')), false, `powinno odpaść: ${JSON.stringify(zle)}`);
+    }
+  });
+
+  await test('CHECK odsylacz: sam host małymi literami, do 100 znaków', () => {
+    for (const ok of ['chatgpt.com', 'www.perplexity.ai', 'com.google.android.googlequicksearchbox', 'xn--bcher-kva.example',
+      'a', 'a'.repeat(100), null]) {
+      assert.equal(przyjmie('odsylacz', ok), true, `powinno przejść: ${ok}`);
+    }
+    for (const zle of ['', 'WWW.x.pl', 'a/b', 'https://www.perplexity.ai/', 'www.perplexity.ai/search?q=tajne', 'a b', 'a_b.pl',
+      '[::1]', 'x.pl:8443', 'ż.pl', 'a'.repeat(101)]) {
+      assert.equal(przyjmie('odsylacz', zle), false, `powinno odpaść: ${zle}`);
+    }
+  });
+
+  await test('CHECK utm_source: jak utm_campaign — 1–100 znaków, bez odstępów na brzegach i znaków sterujących', () => {
+    for (const ok of ['chatgpt.com', 'Newsletter Jesień', 'k'.repeat(100), null]) {
+      assert.equal(przyjmie('utm_source', ok), true, `powinno przejść: ${ok}`);
+    }
+    for (const zle of ['', ' a', 'a ', 'k'.repeat(101)]) {
+      assert.equal(przyjmie('utm_source', zle), false, `powinno odpaść: ${JSON.stringify(zle)}`);
+    }
+    assert.equal(klaster.psql(`begin; insert into public.ud_klikniecia (cel, zrodlo, utm_source) values ('leadenhall', 'check', E'a\tb'); rollback;`).status !== 0, true);
+  });
+
+  await test('ud_klikniecia_wejscia: kliknięcia sprzed pomiaru to jeden wiersz „__brak", poza rankingiem', () => {
+    const w = wejscia();
+    const wszystkie = Number(sql('select count(*) from public.ud_klikniecia'));
+    const zReklamy = Number(sql('select count(*) from public.ud_klikniecia where platne'));
+    // Z reklamy bez strony wejścia: zwykła grupa (panel nazwie ją „Google Ads"); reszta — „bez danych".
+    assert.deepEqual(w.map((x) => [x.wejscie, x.odsylacz, x.utm_source, x.platne, x.klikniec]).sort(), [
+      ['__brak', null, null, false, wszystkie - zReklamy],
+      [null, null, null, true, zReklamy],
+    ].sort());
+    assert.ok(w.every((x) => x.grup_wszystkich === 1), JSON.stringify(w));
+  });
+
+  // Wejścia: 3 × ChatGPT na wpis A (utm_source, różna wielkość liter), 2 × Perplexity na wpis B,
+  // 1 × Google na stronę główną z reklamy, 1 × sam odsyłacz bez strony wejścia.
+  sql(`insert into public.ud_klikniecia (czas, cel, zrodlo, platne, wejscie, odsylacz, utm_source) values
+         (now(), 'leadenhall', 'wniosek', false, '/blog/a/', null, 'chatgpt.com'),
+         (now(), 'leadenhall', 'wniosek', false, '/blog/a/', null, 'ChatGPT.com'),
+         (now(), 'leadenhall', 'wniosek', false, '/blog/a/', null, 'chatgpt.com'),
+         (now(), 'leadenhall', 'wniosek', false, '/blog/b/', 'www.perplexity.ai', null),
+         (now(), 'leadenhall', 'wniosek', false, '/blog/b/', 'www.perplexity.ai', null),
+         (now(), 'leadenhall', 'wniosek', true,  '/',        'www.google.com', 'ads'),
+         (now(), 'leadenhall', 'wniosek', false, null,       'www.bing.com', null)`);
+
+  await test('ud_klikniecia_wejscia: grupy po czterech kluczach, utm_source małymi literami, suma = tabela tydzień × miejsce', () => {
+    const w = wejscia();
+    const grupa = (wej, ods, utm, platne) => w.find((x) => x.wejscie === wej && x.odsylacz === ods && x.utm_source === utm && x.platne === platne);
+    assert.equal(grupa('/blog/a/', null, 'chatgpt.com', false)?.klikniec, 3);
+    assert.equal(grupa('/blog/b/', 'www.perplexity.ai', null, false)?.klikniec, 2);
+    assert.equal(grupa('/', 'www.google.com', 'ads', true)?.klikniec, 1);
+    assert.equal(grupa(null, 'www.bing.com', null, false)?.klikniec, 1, 'źródło bez strony wejścia to zwykła grupa, nie „bez danych"');
+    assert.equal(w.filter((x) => x.wejscie === '__brak').length, 1);
+    assert.equal(w.filter((x) => x.wejscie === '__pozostale').length, 0);
+    assert.ok(w.every((x) => x.grup_wszystkich === 5), JSON.stringify(w.map((x) => x.grup_wszystkich)));
+    assert.equal(suma(w), klikniecia(tabela()).wszystkie, 'obie tabele na stronie muszą mieć tę samą sumę');
+  });
+
+  await test('ud_klikniecia_wejscia: ponad limit → jeden wiersz „__pozostale"; wiersze specjalne poza limitem', () => {
+    sql(`insert into public.ud_klikniecia (czas, cel, zrodlo, platne, wejscie)
+         select now(), 'leadenhall', 'zalew', false, '/zalew/' || n || '/' from generate_series(1, 130) n`);
+    const w = wejscia(3);
+    const zwykle = w.filter((x) => x.wejscie !== '__pozostale' && x.wejscie !== '__brak');
+    assert.equal(zwykle.length, 3);
+    // Największe grupy zostają: z reklamy bez strony wejścia (z wcześniejszych testów), 3 × ChatGPT, 2 × Perplexity.
+    const zReklamyBezStrony = Number(sql(`select count(*) from public.ud_klikniecia where platne and wejscie is null and odsylacz is null and utm_source is null`));
+    assert.deepEqual(zwykle.map((x) => x.klikniec).sort((a, b) => b - a), [zReklamyBezStrony, 3, 2]);
+    assert.ok(zReklamyBezStrony > 3, 'dane testu: grupa „z reklamy bez strony" ma być największa');
+    assert.equal(w.filter((x) => x.wejscie === '__pozostale').length, 1);
+    assert.equal(w.filter((x) => x.wejscie === '__brak').length, 1);
+    assert.ok(w.every((x) => x.grup_wszystkich === 135), JSON.stringify(w[0]));
+    assert.equal(suma(w), klikniecia(tabela()).wszystkie);
+    // Limit jest zaciśnięty: null, zero i liczba ujemna nie dają „bez limitu", a duża — najwyżej 100 grup.
+    for (const ile of ['null', '0', '-5']) assert.ok(wejscia(ile).length <= 22, `p_ile = ${ile}`);
+    assert.equal(wejscia(100000).filter((x) => x.wejscie !== '__pozostale' && x.wejscie !== '__brak').length, 100);
+    assert.equal(suma(wejscia(100000)), klikniecia(tabela()).wszystkie);
+    sql(`delete from public.ud_klikniecia where zrodlo = 'zalew'`);
+  });
+
+  await test('ud_klikniecia_wejscia: to samo okno co tabela tydzień × miejsce — granica tygodnia w czasie polskim', () => {
+    // Poniedziałek 00:30 i niedziela 23:30 czasu polskiego po obu stronach granicy okna.
+    const od = sql(`select (date_trunc('week', now() at time zone 'Europe/Warsaw') - interval '14 days')::date`);
+    sql(`insert into public.ud_klikniecia (czas, cel, zrodlo, platne, wejscie) values
+           ((('${od}'::date)::timestamp + interval '30 minutes') at time zone 'Europe/Warsaw', 'leadenhall', 'granica', false, '/w-oknie/'),
+           ((('${od}'::date)::timestamp - interval '30 minutes') at time zone 'Europe/Warsaw', 'leadenhall', 'granica', false, '/przed-oknem/')`);
+    const w = wejscia(20, od);
+    assert.equal(w.some((x) => x.wejscie === '/w-oknie/'), true);
+    assert.equal(w.some((x) => x.wejscie === '/przed-oknem/'), false);
+    assert.equal(suma(w), klikniecia(tabela(od)).wszystkie);
+    sql(`delete from public.ud_klikniecia where zrodlo = 'granica'`);
+  });
+
+  await test('ud_klikniecia_wejscia: pusta tabela → zero wierszy; inny cel się nie liczy', () => {
+    assert.deepEqual(wejscia(20, '2999-01-01'), []);
+    assert.match(sql(`select prosrc from pg_proc where proname = 'ud_klikniecia_wejscia'`), /k\.cel = 'leadenhall'/);
+  });
+
+  await test('uprawnienia: ud_klikniecia_wejscia tylko dla service_role, security invoker, pusty search_path', () => {
+    assert.equal(sql(`select has_function_privilege('anon', p.oid, 'execute') || ',' || has_function_privilege('authenticated', p.oid, 'execute')
+                        || ',' || has_function_privilege('service_role', p.oid, 'execute') || ',' || p.prosecdef || ',' || p.proconfig::text
+                        from pg_proc p where p.proname = 'ud_klikniecia_wejscia'`), 'false,false,true,false,{"search_path=\\"\\""}');
+    assert.notEqual(klaster.psql(`set role anon; select * from public.ud_klikniecia_wejscia(current_date);`).status, 0);
   });
 } catch (e) {
   bledy.push(`  ✘ przygotowanie: ${e.message}`);

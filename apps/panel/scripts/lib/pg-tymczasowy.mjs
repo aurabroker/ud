@@ -10,7 +10,11 @@
  *
  * Zmienna LEADY_MIGRACJA podmienia plik migracji tablicy leadów (testy
  * mutacyjne: pogorszona migracja musi dać czerwony wynik), a ZRODLA_MIGRACJA —
- * plik statystyk według źródła (20261120110000_statystyki_zrodla.sql).
+ * NAJNOWSZĄ definicję statystyk według źródła (…_statystyki_zrodla_strony.sql,
+ * etap 1b; wcześniejsza 20261120110000 ładuje się przed nią zawsze).
+ *
+ * Migracje, które po zastosowaniu przez MCP dostają wersję z bazy (plik jest
+ * wtedy przemianowywany), szukamy po KOŃCÓWCE nazwy — `migracja('nazwa')`.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { chownSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -20,6 +24,20 @@ import { fileURLToPath } from 'node:url';
 
 export const korzen = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 export const wczytaj = (sciezka) => readFileSync(join(korzen, sciezka), 'utf8');
+
+/**
+ * Ścieżka migracji `supabase/migrations/<wersja>_<nazwa>.sql` po samej nazwie —
+ * numer wersji zmienia się, gdy plik dostaje wersję nadaną przez bazę. Dokładnie
+ * jeden plik, inaczej błąd (dwie wersje tej samej migracji to pomyłka).
+ * @param {string} nazwa
+ */
+export function migracja(nazwa) {
+  const pliki = readdirSync(join(korzen, 'supabase/migrations')).filter((p) => p.endsWith(`_${nazwa}.sql`));
+  if (pliki.length !== 1) {
+    throw new Error(`Migracja „${nazwa}": oczekiwany jeden plik supabase/migrations/*_${nazwa}.sql, jest ${pliki.length}.`);
+  }
+  return `supabase/migrations/${pliki[0]}`;
+}
 
 function znajdzBinaria() {
   const kandydaci = [];
@@ -111,10 +129,13 @@ export async function uruchomKlaster(opcje = {}) {
       ['migracja leadów', migracjaLeadow],
       // Statystyki według źródła leada (panel v.0.80): sama funkcja nad tabelami
       // leadów i kartoteką klientów, bez nowych tabel.
-      // ZRODLA_MIGRACJA podmienia ten plik (testy mutacyjne, jak LEADY_MIGRACJA).
-      ['migracja statystyk źródeł', process.env.ZRODLA_MIGRACJA
+      ['migracja statystyk źródeł', wczytaj('supabase/migrations/20261120110000_statystyki_zrodla.sql')],
+      // Etap 1b (panel v.0.81): ta sama funkcja z odsyłaczem w grupach i tablicą
+      // `strony`. ZRODLA_MIGRACJA podmienia ten plik (testy mutacyjne, jak
+      // LEADY_MIGRACJA) — to on jest obowiązującą definicją.
+      ['migracja statystyk źródeł — strony wejścia', process.env.ZRODLA_MIGRACJA
         ? readFileSync(resolve(process.env.ZRODLA_MIGRACJA), 'utf8')
-        : wczytaj('supabase/migrations/20261120110000_statystyki_zrodla.sql')],
+        : wczytaj(migracja('statystyki_zrodla_strony'))],
       ...(opcje.dodatkowe ?? []).map((nazwa) => [nazwa, wczytaj(`supabase/tests/${nazwa}`)]),
     ];
     for (const [nazwa, sql] of kroki) {

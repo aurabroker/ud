@@ -1,5 +1,7 @@
 -- Testy SQL statystyk według źródła leada: public.ud_leady_statystyki_zrodla
--- (migracja 20261120110000_statystyki_zrodla.sql). Uruchamia je
+-- (migracja 20261120110000_statystyki_zrodla.sql, zastąpiona w etapie 1b przez
+-- …_statystyki_zrodla_strony.sql — odsyłacz w grupach i tablica `strony`;
+-- testy etapu 1b stoją w osobnym bloku na końcu). Uruchamia je
 -- apps/panel/scripts/test-leady-sql.mjs po leady.sql, na tym samym klastrze.
 --
 -- Całość w jednej transakcji wycofywanej na końcu: czyścimy tabele leadów
@@ -42,17 +44,28 @@ begin
   end if;
 end $$;
 
--- Grupa o dokładnie tych kluczach (null = brak wartości) albo null.
-create function pg_temp.g(w jsonb, p boolean, s text, m text, l boolean, z boolean, kamp text) returns jsonb language sql as $$
+-- Grupa o dokładnie tych kluczach (null = brak wartości) albo null. Odsyłacz
+-- (etap 1b) jest siódmym kluczem grupy: bez niego dwie grupy różniące się tylko
+-- odsyłaczem pasowałyby naraz i funkcja oddałaby przypadkową.
+create function pg_temp.g(w jsonb, p boolean, s text, m text, l boolean, z boolean, kamp text, o text default null) returns jsonb language sql as $$
   select x from jsonb_array_elements(w -> 'grupy') x
    where (x ->> 'platne')::boolean = p and x ->> 'utm_source' is not distinct from s and x ->> 'utm_medium' is not distinct from m
-     and (x ->> 'link_agenta')::boolean = l and (x ->> 'ma_zrodlo')::boolean = z and x ->> 'kampania' is not distinct from kamp $$;
+     and (x ->> 'link_agenta')::boolean = l and (x ->> 'ma_zrodlo')::boolean = z and x ->> 'kampania' is not distinct from kamp
+     and x ->> 'odsylacz' is not distinct from o $$;
 -- Miary grupy jako „wnioski/sprzedaże/składki/prowizja/bez stawki" (bez zer po przecinku).
 create function pg_temp.m(x jsonb) returns text language sql as $$
   select format('%s/%s/%s/%s/%s', x ->> 'wnioski', x ->> 'sprzedaze', trim_scale((x ->> 'skladka_roczna_suma')::numeric),
                 trim_scale((x ->> 'prowizja_suma')::numeric), x ->> 'bez_stawki') $$;
 create function pg_temp.suma(w jsonb, pole text) returns numeric language sql as $$
   select coalesce(sum((x ->> pole)::numeric), 0) from jsonb_array_elements(w -> 'grupy') x $$;
+-- To samo po tablicy `strony` (etap 1b) i wiersz tej tablicy o podanych kluczach.
+create function pg_temp.suma_s(w jsonb, pole text) returns numeric language sql as $$
+  select coalesce(sum((x ->> pole)::numeric), 0) from jsonb_array_elements(w -> 'strony') x $$;
+create function pg_temp.s(w jsonb, utm text, o text, strona text, z boolean default true) returns jsonb language sql as $$
+  select x from jsonb_array_elements(w -> 'strony') x
+   where x ->> 'utm_source' is not distinct from utm and x ->> 'odsylacz' is not distinct from o
+     and x ->> 'strona_wejscia' is not distinct from strona and (x ->> 'ma_zrodlo')::boolean = z
+     and (x ->> 'platne')::boolean = false and (x ->> 'link_agenta')::boolean = false $$;
 -- Sprzedaże, składki i prowizja po wszystkich grupach = podsumowanie ud_leady_statystyki.
 create function pg_temp.zgodne(p_user uuid, p_od timestamptz, p_do timestamptz, p_agent uuid) returns boolean language sql as $$
   select pg_temp.suma(z, 'sprzedaze') = (s -> 'podsumowanie' ->> 'sprzedaze')::numeric
@@ -262,6 +275,159 @@ begin
     not exists (select 1 from jsonb_array_elements(w -> 'grupy') x
                  where char_length(x ->> 'utm_source') > 100 or char_length(x ->> 'utm_medium') > 100
                     or char_length(x ->> 'kampania') > 100));
+end $$;
+
+-- ─── Etap 1b: odsyłacz i strony wejścia ────────────────────────────────────
+-- Osobny blok i osobny miesiąc (maj 2026), żeby liczby z bloków wyżej zostały
+-- nietknięte. Stawki jak wyżej: Ula 15%, Olek bez stawki.
+delete from public.ud_clients where full_name like 'Długie %';
+
+select pg_temp.k(101, 'AI z utm', 'form', '2026-05-04 12:00+02',
+  '{"zrodlo": {"utm_source": "chatgpt.com", "strona_wejscia": "/blog/a/", "platne": false, "zgoda_marketing": false}}', null,
+  tt.id_ula(), '2026-05-20 12:00+02', 1000);                                         -- 150
+select pg_temp.k(102, 'AI z utm dwa', 'form', '2026-05-05 12:00+02',
+  '{"zrodlo": {"utm_source": "ChatGPT.com", "strona_wejscia": "/blog/a/", "platne": false, "zgoda_marketing": true}}', null, tt.id_ula());
+select pg_temp.k(103, 'AI z odsyłacza', 'form', '2026-05-06 12:00+02',
+  '{"zrodlo": {"odsylacz": "www.perplexity.ai", "strona_wejscia": "/blog/b/", "platne": false, "zgoda_marketing": false}}', null, tt.id_olek());
+select pg_temp.k(104, 'Szukaj', 'form', '2026-05-07 12:00+02',
+  '{"zrodlo": {"odsylacz": "www.google.com", "strona_wejscia": "/", "platne": false, "zgoda_marketing": false}}', null, tt.id_olek());
+select pg_temp.k(105, 'Szukaj bez strony', 'form', '2026-05-08 12:00+02',
+  '{"zrodlo": {"odsylacz": "www.google.com", "platne": false, "zgoda_marketing": false}}', null, tt.id_ula());
+-- Wartości, których portal nigdy nie zapisze (wniosek spreparowany): mają się liczyć jak brak.
+select pg_temp.k(106, 'Wielkie litery', 'form', '2026-05-09 12:00+02',
+  '{"zrodlo": {"odsylacz": "WWW.Perplexity.AI", "strona_wejscia": "/Blog/X/", "platne": false}}', null, tt.id_ula());
+select pg_temp.k(107, 'Spacje', 'form', '2026-05-09 12:00+02',
+  '{"zrodlo": {"odsylacz": " www.perplexity.ai ", "strona_wejscia": " /blog/a/ ", "platne": false}}', null, tt.id_ula());
+select pg_temp.k(108, 'Tabulator i nowa linia', 'form', '2026-05-09 12:00+02',
+  '{"zrodlo": {"odsylacz": "www.perplexity.ai\t", "strona_wejscia": "/blog/a/\n", "platne": false}}', null, tt.id_ula());
+select pg_temp.k(109, 'Za długie', 'form', '2026-05-09 12:00+02',
+  jsonb_build_object('zrodlo', jsonb_build_object('platne', false, 'odsylacz', repeat('a', 101), 'strona_wejscia', '/' || repeat('a', 151))),
+  null, tt.id_ula());
+select pg_temp.k(110, 'Nie napisy', 'form', '2026-05-09 12:00+02',
+  '{"zrodlo": {"odsylacz": 5, "strona_wejscia": ["/blog/a/"], "platne": false}}', null, tt.id_ula());
+select pg_temp.k(111, 'Obcy host w ścieżce', 'form', '2026-05-09 12:00+02',
+  '{"zrodlo": {"odsylacz": "https://evil.example/x?q=TAJNE", "strona_wejscia": "//evil/", "platne": false}}', null, tt.id_ula());
+-- Ta sama strona i to samo źródło, inna kampania: w `grupy` osobna grupa, w `strony` TEN SAM wiersz.
+select pg_temp.k(115, 'AI z kampanią', 'form', '2026-05-11 12:00+02',
+  '{"zrodlo": {"utm_source": "chatgpt.com", "utm_campaign": "wiosna", "strona_wejscia": "/blog/a/", "platne": false}}', null, tt.id_ula());
+-- Na granicy wzorców: 100 i 151 znaków przechodzą.
+select pg_temp.k(112, 'Na granicy', 'form', '2026-05-10 12:00+02',
+  jsonb_build_object('zrodlo', jsonb_build_object('platne', false, 'odsylacz', repeat('b', 100), 'strona_wejscia', '/' || repeat('c', 150))),
+  null, tt.id_olek());
+-- Wniosek z kwietnia sprzedany w maju: w maju strona ma 0 wniosków i 1 polisę.
+select pg_temp.k(113, 'Kwiecień → maj', 'form', '2026-04-15 12:00+02',
+  '{"zrodlo": {"odsylacz": "www.bing.com", "strona_wejscia": "/kalkulator/", "platne": false, "zgoda_marketing": false}}', null,
+  tt.id_ula(), '2026-05-25 12:00+02', 800);                                          -- 120
+-- Klient dodany w panelu, sprzedany w maju: nie wniosek, sprzedaż w wierszu bez źródła.
+select pg_temp.k(114, 'Ręczny maj', 'manual', '2026-05-02 12:00+02', '{}', null,
+  tt.id_ula(), '2026-05-26 12:00+02', 600);                                          -- 90
+
+do $$
+declare
+  w jsonb; maj_od timestamptz := '2026-05-01 00:00 Europe/Warsaw'; maj_do timestamptz := '2026-06-01 00:00 Europe/Warsaw';
+  pole text;
+begin
+  w := public.ud_leady_statystyki_zrodla(tt.id_adm(), maj_od, maj_do);
+
+  perform tt.t('1b: wynik ma tablicę strony i licznik stron_wszystkich',
+    jsonb_typeof(w -> 'strony') = 'array' and (w ->> 'stron_wszystkich')::int = jsonb_array_length(w -> 'strony'));
+  perform tt.t('1b maj: 13 wniosków (bez kwietniowego i ręcznego), 3 sprzedaże, 2400 zł, prowizja 360',
+    pg_temp.suma(w, 'wnioski') = 13 and pg_temp.suma(w, 'sprzedaze') = 3
+    and pg_temp.suma(w, 'skladka_roczna_suma') = 2400 and pg_temp.suma(w, 'prowizja_suma') = 360);
+
+  -- Grupy: odsyłacz jest kluczem, utm_source jak dotąd (małe litery).
+  perform tt.t('1b grupa: utm_source asystenta („ChatGPT.com" i „chatgpt.com" razem), bez odsyłacza',
+    pg_temp.m(pg_temp.g(w, false, 'chatgpt.com', null, false, true, null)) = '2/1/1000/150/0');
+  perform tt.t('1b grupa: odsyłacz jako klucz — www.perplexity.ai',
+    pg_temp.m(pg_temp.g(w, false, null, null, false, true, null, 'www.perplexity.ai')) = '1/0/0/0/0');
+  perform tt.t('1b grupa: dwa wnioski z www.google.com (ze stroną wejścia i bez) to jedna grupa',
+    pg_temp.m(pg_temp.g(w, false, null, null, false, true, null, 'www.google.com')) = '2/0/0/0/0');
+  perform tt.t('1b grupa: odsyłacz 100 znaków przechodzi',
+    pg_temp.m(pg_temp.g(w, false, null, null, false, true, null, repeat('b', 100))) = '1/0/0/0/0');
+  perform tt.t('1b grupa: wartości spreparowane (wielkie litery, spacje, tabulator, 101 znaków, liczba, pełny adres) → bez odsyłacza',
+    pg_temp.m(pg_temp.g(w, false, null, null, false, true, null)) = '6/0/0/0/0');
+  perform tt.t('1b grupa: sprzedaż majowa wniosku z kwietnia — po odsyłaczu, bez wniosku',
+    pg_temp.m(pg_temp.g(w, false, null, null, false, true, null, 'www.bing.com')) = '0/1/800/120/0');
+
+  -- Strony: te same wiersze pocięte po stronie wejścia.
+  perform tt.t('1b grupa: ta sama strona z inną kampanią to osobna GRUPA',
+    pg_temp.m(pg_temp.g(w, false, 'chatgpt.com', null, false, true, 'wiosna')) = '1/0/0/0/0');
+  perform tt.t('1b strona: /blog/a/ z ChatGPT — 3 wnioski (dwie kampanie razem), 1 polisa, prowizja 150',
+    pg_temp.m(pg_temp.s(w, 'chatgpt.com', null, '/blog/a/')) = '3/1/1000/150/0'
+    and (select count(*) from jsonb_array_elements(w -> 'strony') x where x ->> 'strona_wejscia' = '/blog/a/') = 1);
+  perform tt.t('1b strona: /blog/b/ z odsyłacza Perplexity',
+    pg_temp.m(pg_temp.s(w, null, 'www.perplexity.ai', '/blog/b/')) = '1/0/0/0/0');
+  perform tt.t('1b strona: ten sam odsyłacz ze stroną wejścia „/" i bez strony to dwa wiersze',
+    pg_temp.m(pg_temp.s(w, null, 'www.google.com', '/')) = '1/0/0/0/0'
+    and pg_temp.m(pg_temp.s(w, null, 'www.google.com', null)) = '1/0/0/0/0');
+  perform tt.t('1b strona: 151 znaków przechodzi',
+    pg_temp.m(pg_temp.s(w, null, repeat('b', 100), '/' || repeat('c', 150))) = '1/0/0/0/0');
+  perform tt.t('1b strona: wartości spreparowane (wielkie litery, spacje, nowa linia na końcu, 152 znaki, tablica, „//") → bez strony',
+    pg_temp.m(pg_temp.s(w, null, null, null)) = '6/0/0/0/0');
+  perform tt.t('1b strona: sprzedaż majowa wniosku z kwietnia trafia do JEGO strony wejścia (0 wniosków, 1 polisa)',
+    pg_temp.m(pg_temp.s(w, null, 'www.bing.com', '/kalkulator/')) = '0/1/800/120/0');
+  perform tt.t('1b strona: sprzedaż klienta dodanego w panelu — wiersz bez źródła i bez strony',
+    pg_temp.m(pg_temp.s(w, null, null, null, false)) = '0/1/600/90/0');
+  perform tt.t('1b: żadna wartość spreparowana nie wychodzi z funkcji',
+    w::text not like '%WWW%' and w::text not like '%Blog%' and w::text not like '%evil%' and w::text not like '%TAJNE%'
+    and not exists (select 1 from jsonb_array_elements((w -> 'strony') || (w -> 'grupy')) x
+                     where x ->> 'odsylacz' !~ '^[a-z0-9.-]{1,100}$'
+                        or x ->> 'strona_wejscia' !~ '^/[a-z0-9/_-]{0,150}$' or x ->> 'strona_wejscia' like '%//%'));
+  perform tt.t('1b: w tablicy strony nie ma kampanii ani identyfikatorów kliknięcia',
+    not exists (select 1 from jsonb_array_elements(w -> 'strony') x where x ? 'kampania')
+    and w::text not like '%gclid%');
+
+  -- Suma po stronach = suma po grupach = ud_leady_statystyki, miara po mierze.
+  foreach pole in array array['wnioski', 'sprzedaze', 'z_danymi', 'skladka_roczna_suma', 'prowizja_suma', 'bez_stawki'] loop
+    perform tt.t('1b: Σ ' || pole || ' po stronach = Σ po grupach (maj)', pg_temp.suma_s(w, pole) = pg_temp.suma(w, pole));
+  end loop;
+  perform tt.t('1b: źródła = ud_leady_statystyki — maj', pg_temp.zgodne(tt.id_adm(), maj_od, maj_do, null));
+  w := public.ud_leady_statystyki_zrodla(tt.id_adm());
+  perform tt.t('1b: Σ po stronach = Σ po grupach — cały czas',
+    pg_temp.suma_s(w, 'wnioski') = pg_temp.suma(w, 'wnioski') and pg_temp.suma_s(w, 'sprzedaze') = pg_temp.suma(w, 'sprzedaze')
+    and pg_temp.suma_s(w, 'prowizja_suma') = pg_temp.suma(w, 'prowizja_suma') and pg_temp.suma_s(w, 'bez_stawki') = pg_temp.suma(w, 'bez_stawki'));
+  perform tt.t('1b: źródła = ud_leady_statystyki — cały czas', pg_temp.zgodne(tt.id_adm(), null, null, null));
+
+  -- Pusty okres: `strony` to nadal tablica (JSON null udawałby bazę sprzed migracji).
+  w := public.ud_leady_statystyki_zrodla(tt.id_adm(), now() + interval '1 day', null);
+  perform tt.t('1b: pusty okres — strony to pusta tablica, nie null',
+    w -> 'strony' = '[]'::jsonb and (w ->> 'stron_wszystkich')::int = 0);
+
+  -- Widoczność: agent widzi strony wyłącznie swoich klientów.
+  w := public.ud_leady_statystyki_zrodla(tt.id_ula(), maj_od, maj_do, tt.id_olek());
+  perform tt.t('1b agent (Ula): strona jej klientów jest, stron klientów Olka nie ma',
+    pg_temp.m(pg_temp.s(w, 'chatgpt.com', null, '/blog/a/')) = '3/1/1000/150/0'
+    and pg_temp.s(w, null, 'www.perplexity.ai', '/blog/b/') is null and pg_temp.s(w, null, 'www.google.com', '/') is null
+    and pg_temp.s(w, null, repeat('b', 100), '/' || repeat('c', 150)) is null);
+  perform tt.t('1b agent: Σ po stronach = Σ po grupach = ud_leady_statystyki',
+    pg_temp.suma_s(w, 'wnioski') = pg_temp.suma(w, 'wnioski') and pg_temp.suma_s(w, 'sprzedaze') = pg_temp.suma(w, 'sprzedaze')
+    and pg_temp.zgodne(tt.id_ula(), maj_od, maj_do, tt.id_olek()));
+  perform tt.t('1b: nieaktywne konto nadal dostaje null', public.ud_leady_statystyki_zrodla(tt.id_ines(), maj_od, maj_do) is null);
+end $$;
+
+-- Zalew różnych stron wejścia przy jednym źródle: `grupy` zostają całe (jedna
+-- grupa), `strony` są ucięte do 500, a licznik mówi, ile było.
+insert into public.ud_clients (created_at, full_name, source, form_data)
+select '2026-05-12 12:00+02', 'Zalew stron ' || n, 'form',
+       jsonb_build_object('zrodlo', jsonb_build_object('platne', false, 'odsylacz', 'zalew.example', 'strona_wejscia', '/z/' || n || '/'))
+  from generate_series(1, 510) n;
+do $$
+declare
+  w jsonb := public.ud_leady_statystyki_zrodla(tt.id_adm(), '2026-05-01 00:00 Europe/Warsaw', '2026-06-01 00:00 Europe/Warsaw');
+begin
+  perform tt.t('1b limit: 500 stron w odpowiedzi, stron_wszystkich mówi, ile było',
+    jsonb_array_length(w -> 'strony') = 500 and (w ->> 'stron_wszystkich')::int > 510);
+  perform tt.t('1b limit: grupy nie są cięte przez strony — jedna grupa z 510 wnioskami',
+    pg_temp.m(pg_temp.g(w, false, null, null, false, true, null, 'zalew.example')) = '510/0/0/0/0'
+    and (w ->> 'grup_wszystkich')::int = jsonb_array_length(w -> 'grupy'));
+  perform tt.t('1b limit: ucięte są najmniejsze wiersze — największy (6 wniosków bez strony) pierwszy, /blog/a/ zostaje',
+    (w -> 'strony' -> 0 ->> 'wnioski')::int = 6 and (w -> 'strony' -> 0 -> 'strona_wejscia') = 'null'::jsonb
+    and pg_temp.m(pg_temp.s(w, 'chatgpt.com', null, '/blog/a/')) = '3/1/1000/150/0');
+  perform tt.t('1b limit: kolejność cięcia jest wyznaczona do końca (strona_wejscia w porządku bajtów)',
+    (select bool_and(a <= b) from (
+       select x ->> 'strona_wejscia' as a, lead(x ->> 'strona_wejscia') over (order by nr) as b
+         from jsonb_array_elements(w -> 'strony') with ordinality t(x, nr)
+        where x ->> 'odsylacz' = 'zalew.example') q where b is not null));
 end $$;
 
 rollback;
