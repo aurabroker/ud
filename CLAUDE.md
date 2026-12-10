@@ -1080,7 +1080,10 @@ odpowiada 302 na `CEL` i w tle zapisuje kliknięcie w `ud_klikniecia`
   sprawdzone przez `net.http_get` 11.11.2026). Nowy link = nowa stała `CEL`.
 - **W bazie: czas, cel, źródło** — a od migracji `20261120100000` także
   `platne` (wejście z reklamy) i nazwa kampanii (`utm_campaign`,
-  `gad_campaignid`), patrz „Źródło leada" niżej. Bez IP, User-Agenta,
+  `gad_campaignid`), patrz „Źródło leada" niżej; od etapu 1b (migracja
+  `…_klikniecia_wejscie_odsylacz`) także strona wejścia, sam host odsyłacza
+  i `utm_source` — wyłącznie z parametrów adresu, **nigdy z nagłówka
+  `Referer` żądania**. Bez IP, User-Agenta,
   ciasteczek i identyfikatora kliknięcia, więc licznik nie potrzebuje zgody
   i liczy wszystkich. Źródło z `?z=` przechodzi
   białą listę `^[a-z0-9-]{1,32}$` (inne → `inne`, brak → `bezposrednio`);
@@ -1245,7 +1248,7 @@ reklamy z kampanią, biała lista źródła zgodna z CHECK, czego nie liczymy,
 awaria bazy → `ud_errors`, baza bez nowych kolumn → zapis samym celem
 i źródłem, przekierowanie nie czeka na bazę, middleware przepuszcza 302).
 
-## Źródło leada — parametry w adresie, nie w urządzeniu (od 20.11.2026, etap 1)
+## Źródło leada — parametry w adresie, nie w urządzeniu (etap 1 od 20.11.2026, etap 1b od 09.12.2026)
 
 Pytanie właściciela: ile wniosków, sprzedanych polis i składek przyszło
 z Google Ads. Kampania kieruje na stronę główną z UTM-ami, Google dokleja
@@ -1276,10 +1279,10 @@ przeglądarki puste. Zdanie do polityki prywatności czeka na prawnika
 | Element | Co robi |
 |---|---|
 | `apps/portal/public/zrodlo.js` | dokleja parametry kampanii do odnośników wewnętrznych **w chwili kliknięcia** (`click` + `auxclick`); `Baza.astro` ładuje go po `zgody.js`, z `defer`; wypisany z `_routes.json` |
-| `packages/wniosek/src/zrodlo.js` | `zrodloZAdresu(search, zgodaMarketing)` → `{zrodlo: {…}}` albo `{}` — reguły wartości; skrypt portalu, `/kup-online` i CHECK-i to ich kopie |
+| `packages/wniosek/src/zrodlo.js` | `zrodloZAdresu(search, zgodaMarketing, wizyta?)` → `{zrodlo: {…}}` albo `{}` — reguły wartości; skrypt portalu, `/kup-online` i CHECK-i to ich kopie. Od etapu 1b także `paryWizyty()` — strona wejścia i odsyłacz |
 | `Wniosek.svelte` | `zrodloWizyty()` w `wyslij()` obok `zLinkuAgenta()`, w `try/catch` → `{}`. **Do `wniosek-szkic` źródło nie idzie** |
 | `form-submit` | **bez zmian** — kopiuje ciało żądania do `form_data` (`{...body}`), więc `zrodlo` ląduje tam samo. Sprawdzone 20.11.2026: produkcja v26 = repozytorium (poza opisanym zapisem NBSP/BOM w `liczbaScisla`) |
-| `functions/kup-online` | `platne`, `utm_campaign`, `gad_campaignid` w `ud_klikniecia` |
+| `functions/kup-online` | `platne`, `utm_campaign`, `gad_campaignid` w `ud_klikniecia`; od etapu 1b `wejscie`, `odsylacz`, `utm_source` |
 | panel `src/lib/zrodlo.js` | **jedyna** reguła rodzaju źródła — lista klientów, karta i Statystyki |
 | `ud_leady_statystyki_zrodla()` | surowe grupy do Statystyk; rodzaju nie liczy (SQL liczący regułę drugi raz rozjechałby się z listą klientów przy pierwszej poprawce) |
 
@@ -1293,7 +1296,8 @@ sterujących. Wartość niepoprawna nie jedzie dalej. Nie ruszamy obcych domen,
 Parametru, który odnośnik już ma (`?agent=`, `?dochod=`, `?odkladam=`,
 `?z=`), nie nadpisujemy; `#fragment` zostaje. Jedyna nawigacja programowa
 w portalu to przekierowanie na `/podziekowanie/` — celowo bez parametrów;
-na nowe jest `window.UDZrodlo.adres(href)`.
+na nowe jest `window.UDZrodlo.adres(href)`. Od etapu 1b tą samą drogą jadą
+`odsylacz` i `wejscie` — reguły w podsekcji „Etap 1b" niżej.
 
 ### Dlaczego tak — trzy decyzje, których nie „upraszczaj"
 
@@ -1328,14 +1332,24 @@ na nowe jest `window.UDZrodlo.adres(href)`.
 
 ### Reguła rodzaju źródła (`rodzajZrodla`, panel)
 
+Od panelu v.0.81 (etap 1b) — do v.0.80 były tylko punkty 1, 2, 4 i 7,
+a ChatGPT stał jako „Inne: chatgpt.com". Kolejność ma znaczenie:
+
 1. `zrodlo.platne === true` (JSON `true`, nie napis) **albo** `utm_source`
    ads/google przy `utm_medium` cpc/internet/paid → **Google Ads** (druga
    połowa łapie kampanię, której Safari wyciął `gclid`);
 2. niepusty `affiliate_code_used` → **Link agenta**;
-3. inny `utm_source` → **Inne: <utm_source>**;
-4. brak `zrodlo` → **Brak danych** — także każdy NOWY wniosek z wejścia bez
-   parametrów (wyszukiwarka, adres wpisany ręcznie, link bez UTM-ów), nie
-   tylko stare wnioski i klienci dodani w panelu. Panel tak to opisuje.
+3. `utm_source` asystenta AI → **Asystent AI: <domena>** — chyba że jest
+   poprawny `odsylacz` spoza asystentów (wtedy punkt 5);
+4. inny `utm_source` → **Inne: <utm_source>**;
+5. poprawny `odsylacz`: asystent → **Asystent AI: <domena>**, wyszukiwarka →
+   **Wyszukiwarka: <nazwa>**, inny host → **Inne: <host bez www.>**;
+6. `zrodlo` bez `utm_source` i bez poprawnego odsyłacza → **Inne** (wizyta
+   oznaczona, tylko nie wiadomo skąd — np. samo `utm_campaign`);
+7. brak `zrodlo` → **Brak danych**: wejście bez oznaczenia kampanii i bez
+   odsyłacza z innej strony (adres wpisany ręcznie, zakładka, poczta,
+   aplikacja, która odsyłacza nie podaje), wniosek sprzed 20.11.2026 albo
+   klient dodany w panelu. Panel tak to opisuje (`OPIS_BRAKU`).
 
 `/kup-online` stosuje **tę samą** regułę 1 (kopia w `reklama()`; test
 porównuje obie zachowaniem), bo „z reklamy" na Niedokończonych i „Google
@@ -1395,6 +1409,190 @@ i `test/kup-online.spec.js`; panel `pnpm test:zrodlo`,
 `pnpm test:klikniecia` (z SQL), `pnpm test:leady-sql`
 (`supabase/tests/statystyki-zrodla.sql`), `klienci.spec.js`,
 `statystyki.spec.js`.
+
+### Etap 1b — strona wejścia i odsyłacz (od 09.12.2026)
+
+Pytanie właściciela: które podstrony polecają asystenci AI i z jakim skutkiem
+(wnioski, sprzedaże). Etap 1 widział tylko wejścia z `utm_source` — czyli
+ChatGPT, który sam dokleja `utm_source=chatgpt.com`. Perplexity, Gemini,
+Copilot i wyszukiwarki nie doklejają nic; przeglądarka podaje za to odsyłacz.
+Etap 1b zapisuje przy wniosku i przy kliknięciu „Kup online" **stronę wejścia**
+(ścieżkę pierwszej strony wizyty) i **sam host odsyłacza**. Plan z odstępstwami
+i ograniczeniami: `PLAN-STRONA-WEJSCIA.md`.
+
+**Stan na 09.12.2026: na gałęzi `claude/strona-wejscia-1b`, NIE wdrożone.**
+Migracje nie są zastosowane, na gałąź produkcyjną nic nie poszło — czeka na
+„wypychaj" właściciela i jego decyzję, czy przed akceptacją prawnika, czy po
+(krok 0 wdrożenia niżej). Zdania do polityki prywatności i klauzuli są
+w raporcie z 09.12.2026 — **nie publikuj ich bez akceptacji prawnika**.
+
+| Gdzie | Nazwa | Wartość |
+|---|---|---|
+| adres strony | `odsylacz`, `wejscie` | host `^[a-z0-9.-]{1,100}$`; ścieżka `^/[a-z0-9/_-]{0,150}$` bez `//` |
+| wniosek | `form_data.zrodlo.odsylacz`, `.strona_wejscia` | te same |
+| `ud_klikniecia` | `odsylacz`, `wejscie`, `utm_source` | te same; `utm_source` jak `utm_campaign` (1–100 znaków, bez sterujących) |
+
+W adresie jadą za parametrami kampanii, w kolejności `odsylacz`, `wejscie`.
+`form-submit` i `wniosek-szkic` **bez zmian**; do szkicu nic z tego nie idzie.
+
+#### Dwa stany odsyłacza — sedno reguły
+
+Skąd biorą się obie wartości, decyduje `document.referrer` strony, na której
+działa kod (skrypt strony albo kreator):
+
+| Stan | Kiedy | `odsylacz` | `wejscie` |
+|---|---|---|---|
+| **własny** | odsyłacz http(s) z naszego hosta (`www.` zdjęte po obu stronach) — środek wizyty | z adresu albo brak | z adresu albo brak; **brakującego nie zgadujemy** |
+| **nowe wejście** | każdy inny: obcy, pusty, nie-adres | host obcego odsyłacza, jeśli da się go nazwać; wartość z adresu **pomijana** | bieżąca ścieżka; wartość z adresu **pomijana** |
+
+„Da się nazwać": schemat `http:`, `https:` albo `android-app:` (wtedy „host"
+to nazwa pakietu — aplikacja Google na Androidzie podaje
+`android-app://com.google.android.googlequicksearchbox/`), host z kropką
+i literą (nie IP, nie nazwa sieci wewnętrznej), pasujący do wzorca. Na końcu:
+bez poprawnego parametru kampanii **i** bez `odsylacz` nic nie jedzie — samo
+`wejscie` nie jest źródłem, więc wizyta z adresu wpisanego ręcznie ma dalej
+czyste adresy i zero nasłuchów. Normalizacja w portalu: `trim` → małe litery →
+wzorzec.
+
+Reguła żyje w `paryWizyty()` w `packages/wniosek/src/zrodlo.js`;
+`public/zrodlo.js` ma jej kopię w ES5 (skrypt jest samodzielny), funkcja
+`/kup-online` — `wizyta()` (czyta wyłącznie parametry adresu). Zgodność kopii
+sprawdza `test/zrodlo.spec.js` na **pełnym iloczynie** wspólnej tabeli
+(`packages/wniosek/test/przypadki-wizyty.js`: zapytania × odsyłacze × ścieżki
+× hosty, 134 tys. wierszy) — rozjazd wychodzi tam, gdzie adres spotyka się
+z odsyłaczem, nie w pojedynczych wartościach.
+
+#### Decyzje, których nie „upraszczaj"
+
+- **Sam host odsyłacza, nigdy ścieżka ani zapytanie.** Adres rozmowy
+  z asystentem albo wyników wyszukiwania niesie cudze dane (treść pytania,
+  identyfikator rozmowy). Pełny `document.referrer` istnieje tylko jako
+  argument jednej funkcji; testy podają odsyłacz
+  `https://www.perplexity.ai/search/x?q=tajne`, sprawdzają **najpierw**, że
+  przeglądarka naprawdę go stronie podała (inaczej „nie ma »tajne«" nic nie
+  znaczy), a potem że „tajne" nie ma w adresach, we wniosku ani w szkicu.
+- **Wartościom z adresu ufamy tylko w środku wizyty.** Specyfikacja mówiła
+  „licz, gdy adres nie ma jeszcze `wejscie`". Adres skopiowany z paska,
+  z zakładki albo zacytowany przez asystenta niósłby wtedy cudzą stronę
+  wejścia i cudzy odsyłacz do wniosku z nazwiskiem. Dlatego każde wejście
+  bez własnego odsyłacza liczy obie wartości od nowa. (`utm_*` i `gclid`
+  z takiego adresu jadą dalej jak od etapu 1 — to znane ograniczenie.)
+- **Przy odsyłaczu własnym brakującego `wejscie` nie dopisujemy.**
+  `/zrodlo.js` ma `max-age=14400`: przez 4 h po wdrożeniu stary skrypt nie
+  niesie `wejscie`, a nowy kreator wpisałby wtedy każdemu `/wniosek/`.
+- **`odsylacz` powstaje także przy `utm_source`**, a panel traktuje
+  `utm_source` asystenta z poprawnym odsyłaczem spoza asystentów jako wejście
+  z tego odsyłacza. ChatGPT odsyłacza nie wysyła (`rel="noreferrer"`), więc
+  `utm_source=chatgpt.com` z odsyłaczem Messengera albo Google to link podany
+  dalej albo zaindeksowany, nie polecenie asystenta.
+- **Skrypt strony nie wytwarza `wejscie` na ścieżkach bez Pixela**
+  (`TAGI.bezPixela`: `/wniosek/`, `/podziekowanie/`, `/wycofaj-zgode/`) —
+  inaczej `/kalkulator/?wejscie=%2Fwniosek%2F` poszłoby po zgodzie do Pixela.
+  Kreator liczy stronę wejścia sam (wejście prosto na wniosek →
+  `strona_wejscia: '/wniosek/'`). Skrypt ma wbudowaną kopię listy na wypadek
+  braku `window.UD_TAGI`; test porównuje ją z `analityka.ts`.
+- **Zakaz `//` w `wejscie`** — `//host` jako adres względny wskazuje obcy
+  serwer, a panel robi z tej wartości odnośnik.
+- **Panel i SQL statystyk walidują obie wartości CO DO ZNAKU** — bez `trim`
+  i bez zmiany wielkości liter. `form_data` da się podrobić; normalizacja po
+  jednej stronie dałaby temu samemu klientowi inny rodzaj na liście niż
+  w Statystykach.
+- **`/kup-online` nie czyta nagłówka `Referer`.** Źródłem są tylko parametry
+  doklejone przez skrypt strony; w nagłówku stoi adres naszej strony
+  z parametrami klienta.
+- **Zapis kliknięcia schodzi po stopniach** (`zapisz()` w funkcji): pełny
+  wiersz → po KAŻDEJ odmowie 400 ten sam wiersz bez `wejscie`, `odsylacz`
+  i `utm_source` → tylko przy `PGRST204` sam cel i źródło. Baza sprzed
+  migracji nie zostawia wpisów w `ud_errors`; odmowa z innego powodu (CHECK)
+  zostawia „Kliknięcie zapisane bez strony wejścia i odsyłacza: HTTP 400
+  (23514)" — kliknięcie policzone, rozjazd reguł widoczny. 5xx, 401 i 404
+  nie są ponawiane.
+
+#### Asystenci AI i wyszukiwarki w regule rodzaju (panel v.0.81)
+
+Pełna kolejność reguł stoi wyżej, w „Reguła rodzaju źródła". Tabele
+asystentów i wyszukiwarek są **zamknięte** i stoją w
+`apps/panel/src/lib/zrodlo.js` (`ASYSTENCI`, `WYSZUKIWARKI`); etykietą
+asystenta jest domena kanoniczna (chatgpt.com, perplexity.ai,
+gemini.google.com, copilot.microsoft.com, claude.ai…). Dopasowanie: dokładnie
+domena albo jej subdomena — `evil-chatgpt.com` asystentem nie jest. Asystenci
+są sprawdzani **przed** wyszukiwarkami (`gemini.google.com`), a wyszukiwarka
+to tylko host wyszukiwania: Google wyłącznie `google.<tld>` i `www.`,
+`mail.google.com`, `mail.yahoo.com` i `poczta.wp.pl` to „Inne". Nowy asystent
+= jeden wpis w tabeli i przypadek w `scripts/test-zrodlo.mjs`.
+
+**„Asystent AI" to dolna granica.** Aplikacje, które nie podają odsyłacza
+ani oznaczenia (Gemini i Claude na telefonie, poczta, komunikatory), zostają
+„Brak danych"; odpowiedzi AI w wynikach Google i Bing (AI Overviews, AI Mode)
+przychodzą z `www.google.com`, więc są „Wyszukiwarką". Asystent, który
+podaje link prosto do PDF-a z OWU (`/owu/…`), nie zostawia śladu wcale —
+w pliku żaden skrypt nie działa, więc taka wizyta nie ma ani strony wejścia,
+ani źródła.
+
+W panelu: kolumna „Źródło" i filtr `?zrodlo=ai|wyszukiwarka` na liście
+klientów; karta klienta — strona wejścia jako odnośnik i odsyłacz;
+Statystyki → „Strony wejścia" (do 10 stron na rodzaj, asystenci pierwsi);
+Niedokończone → „Skąd przyszli klikający" pod tabelą kliknięć „Kup online".
+Odnośnik strony wejścia daje wyłącznie `adresWejscia()` — stały początek
+`https://utratadochodu.pl` sklejony ze zwalidowaną ścieżką, nigdy parser
+adresów z wartością z bazy i nigdy dla `/kup-online`, `/pobierz/`, `/owu/`,
+`/media/`. Widoczność bez zmian (agent — swoje).
+
+#### Skutki uboczne i ograniczenia
+
+- **Adresy z parametrami ma teraz każda wizyta z innej strony**, czyli
+  większość ruchu z wyszukiwarek — nie tylko ruch z kampanii. Po zgodzie na
+  cookies GA4, Ads i Pixel widzą `odsylacz` i `wejscie` w adresach kolejnych
+  stron (także wpis o chorobie jako stronę wejścia). Decyzja właściciela
+  i pytanie do prawnika, nie usterka. Roboty nie klikają — HTML ma czyste
+  adresy, a strony mają `canonical` bez zapytania.
+- Po wyzwaniu Cloudflare odsyłacz jest nasz — źródło takiej wizyty przepada.
+- Prawy przycisk → „Otwórz w nowej karcie" i długie przytrzymanie nie
+  wysyłają `click`: nowa karta ma czysty adres (jak od etapu 1).
+- Kliknięcie „Kup online" po wejściu prosto na `/wniosek/` nie ma strony
+  wejścia (skrypt jej tam nie wpisuje); wniosek — ma.
+- Odnośnik ze strony Leadenhall albo z `app.utratadochodu.pl` to nowe
+  wejście („Inne: <host>").
+- `ud_klikniecia` nie ma retencji; `form_data.zrodlo` żyje tak długo jak
+  klient w kartotece.
+
+#### Wdrożenie — kolejność (dopiero po „wypychaj")
+
+0. **Decyzja właściciela: przed akceptacją prawnika czy po.** Etap 1 zbierał
+   źródło od części wnioskodawców (ci z parametrami kampanii); 1b zbiera je
+   od prawie wszystkich, którzy przyszli z innej strony. Commity „migracja"
+   i „panel" można wdrożyć bez commitu „portal": reguła „Asystent AI" działa
+   na danych już zebranych, a nowe zbieranie siedzi w portalu.
+1. Migracje `…_klikniecia_wejscie_odsylacz` i `…_statystyki_zrodla_strony`
+   (bez `DROP`, więc MCP powinien je przyjąć); zapytanie kontrolne: trzy
+   kolumny, trzy CHECK-i (`pg_get_constraintdef`), obie funkcje, uprawnienia
+   tylko `service_role`, md5 treści; `git mv` plików na wersje z bazy
+   i ponownie testy SQL (testy szukają migracji po końcówce nazwy).
+2. Push (portal i panel v.0.81 wychodzą razem).
+3. Na żywej stronie: `/zrodlo.js` zawiera `odsylacz`; jedno kliknięcie
+   `/kup-online` z parametrami testowymi i `select` ostatniego wiersza (puste
+   kolumny = PostgREST ich nie widzi — `notify pgrst, 'reload schema'`);
+   wejście z parametrem → kalkulator → wniosek do ostatniego kroku bez
+   okienka awarii; pierwszy prawdziwy wniosek: `form_data->'zrodlo'`.
+4. **Cofnięcie portalu** (rollback wdrożenia w Pages albo `git revert`
+   commitu „portal"; migracje zostają, są addytywne), gdy: okienko awarii
+   albo błąd skryptu na dowolnej stronie, kreator nie dochodzi do wysyłki,
+   nowy wpis `form-submit` w `ud_errors`, albo przez dzień roboczy przybywają
+   szkice, a nie przybywa `ud_clients`.
+
+Kod przed bazą nic nie psuje, tylko gubi dane: `/kup-online` zapisuje bez
+nowych kolumn, panel pokazuje w obu nowych tabelach „pojawi się po
+aktualizacji bazy", a lista klientów nazywa źródła z odsyłacza od razu.
+
+Testy: `packages/wniosek` `pnpm test`; portal `test/zrodlo.spec.js` (zgodność
+kopii na pełnej tabeli, CHECK-i obu migracji, scenariusze z odsyłaczem
+w przeglądarce, ciało wniosku), `test/kup-online.spec.js` (wiersz, stopnie
+zapisu), `test/wniosek-granice.spec.js` (prawdziwy `form-submit` →
+`form_data.zrodlo`), brama — scenariusz **C4**; panel `pnpm test:zrodlo`,
+`test:klikniecia` (z SQL), `test:leady-sql`, `test:leady-api`,
+`klienci*.spec.js`, `statystyki.spec.js`, `niedokonczone.spec.js`. Skrypt
+strony i funkcja `/kup-online` przeszły testy mutacyjne (17 i 11 celowych
+usterek, wszystkie czerwone).
 
 ## Asystentka AI (ElevenLabs) — zbudowana, NIE na stronie (od 11.11.2026)
 
@@ -2312,7 +2510,7 @@ treści wymaga ponownej akceptacji.
 cd apps/portal && pnpm build
 NODE_NO_WARNINGS=1 npx playwright test test/szkice.spec.js test/przypomnienie.spec.js \
   test/wniosek.spec.js test/funkcje-brzegowe.spec.js
-node test/obciazenie-formularza.mjs          # 16/16 (A:3, B:2, C:4, C2:1, C3:3, D:3)
+node test/obciazenie-formularza.mjs          # 17/17 (A:3, B:2, C:4, C2:1, C3:3, C4:1, D:3)
 cd ../../packages/wniosek && pnpm test
 cd ../../apps/panel && pnpm test:lejek
 ```
@@ -3419,8 +3617,10 @@ Resend — po włączeniu sprawdź, że fragment `#id=…&sig=…` dochodzi). Pi
 otwarć i linki z identyfikatorem odbiorcy to dostęp do urządzenia odbiorcy
 (art. 399 PKE), więc ich mierzenie powinno stać w treści zgody na newsletter.
 
-UTM-y nie trafiają do wniosku w bazie: lead z newslettera nie jest w panelu
-oznaczony (do zrobienia osobno, gdyby było potrzebne).
+Od 21.11.2026 UTM-y trafiają też do wniosku (`form_data.zrodlo`, sekcja
+„Źródło leada"): kto kliknie w newsletterze i złoży wniosek w tej samej
+wizycie, jest w panelu „Inne: newsletter" — niezależnie od zgody na cookies,
+bo to nasz własny zapis przy wniosku, nie GA4.
 
 ### Komu wolno wysłać
 
