@@ -148,8 +148,8 @@ parametru nie ma. Bez hosta strony w kontekście niczego nie liczymy na miejscu
 
 ## Zadanie 1 — Migracje i testy SQL
 
-**Pliki:** `supabase/migrations/20261209100000_klikniecia_wejscie_odsylacz.sql`,
-`supabase/migrations/20261209110000_statystyki_zrodla_strony.sql` (nazwy
+**Pliki:** `supabase/migrations/20261210092009_klikniecia_wejscie_odsylacz.sql`,
+`supabase/migrations/20261210092048_statystyki_zrodla_strony.sql` (nazwy
 tymczasowe — po zastosowaniu przez MCP plik dostaje wersję z bazy, dlatego
 loader i testy szukają pliku **po końcówce nazwy**),
 `apps/panel/scripts/lib/pg-tymczasowy.mjs`,
