@@ -4,6 +4,7 @@
   import DialogPolisy from '$lib/statystyki/DialogPolisy.svelte';
   import Filtry from '$lib/statystyki/Filtry.svelte';
   import { adresFiltra } from '$lib/statystyki/filtr.js';
+  import { OPIS_BRAKU } from '$lib/zrodlo.js';
 
   let { data } = $props();
   const st = $derived(data.st);
@@ -30,9 +31,21 @@
   // „Według źródła" (panel v.0.80): wiersze już zwinięte przez src/lib/zrodlo.js
   // (ta sama reguła co na liście klientów). Osobne dane i osobny błąd — sekcja
   // nie może zasłonić reszty statystyk.
+  // „Strony wejścia" (panel v.0.81): `zr.strony` z tej samej funkcji; null =
+  // baza bez migracji etapu 1b (zdanie zamiast tabeli).
   const zr = $derived(data.zr);
+  /** Bloki „Stron wejścia" albo null, gdy baza ich nie oddaje (cokolwiek innego niż tablica to też null). */
+  const stronyWejscia = $derived(Array.isArray(zr?.strony) ? zr.strony : null);
   /** @param {{ sprzedaze: number, z_danymi: number }} w */
   const bezKwot = (w) => (w.sprzedaze > w.z_danymi ? ` (${w.sprzedaze - w.z_danymi} bez kwot)` : '');
+
+  // Podwiersz niesie typ swojej wartości (kampania | utm_source | odsylacz).
+  // Przy „Asystent AI" i „Wyszukiwarka" wartością jest nazwa z tabeli reguły
+  // (chatgpt.com, Google) — mówi sama za siebie, a asystent bywa rozpoznany po
+  // utm_source, nie po odsyłaczu, więc prefiksu tam nie ma.
+  /** @param {string} rodzaj @param {string} typ */
+  const prefiksPod = (rodzaj, typ) => (typ === 'kampania' ? 'kampania:' : typ === 'utm_source' ? 'utm_source:'
+    : typ === 'odsylacz' && rodzaj === 'inne' ? 'odsyłacz:' : '');
 
   let dodawanie = $state(false);
   let dodano = $state(null);
@@ -159,9 +172,10 @@
                   <td class="liczb">{kwota(w.skladka_roczna_suma)}</td>
                   <td class="liczb">{kwota(w.prowizja_suma)}{#if w.bez_stawki}<span class="muted">{` (${sprzedazy(w.bez_stawki)} bez stawki)`}</span>{/if}</td>
                 </tr>
-                {#each w.pod as pw (pw.klucz)}
-                  <tr class="pod-wiersz" data-zrodlo-pod={w.klucz}>
-                    <th scope="row"><span class="wciecie">{w.klucz === 'ads' ? 'kampania' : 'utm_source'}:</span> {pw.etykieta}</th>
+                {#each w.pod as pw (`${pw.typ}:${pw.klucz}`)}
+                  {@const prefiks = prefiksPod(w.klucz, pw.typ)}
+                  <tr class="pod-wiersz" data-zrodlo-pod={w.klucz} data-zrodlo-pod-typ={pw.typ}>
+                    <th scope="row">{#if prefiks}<span class="wciecie">{prefiks}</span>{' '}{/if}{pw.etykieta}</th>
                     <td class="liczb">{pw.wnioski}</td>
                     <td class="liczb">{pw.sprzedaze}{bezKwot(pw)}</td>
                     <td class="liczb">{kwota(pw.skladka_roczna_suma)}</td>
@@ -183,9 +197,71 @@
         </div>
         <p class="muted przypis" data-zrodla-przypis>
           Wnioski liczone po dacie wniosku, sprzedaż po dacie sprzedaży — ta sama polisa może wpaść w inny okres niż jej wniosek.
-          {admin ? '' : 'Wnioski Twoich klientów i Twoje sprzedaże. '}„Brak danych” = wejście bez parametrów kampanii
-          (wyszukiwarka, adres wpisany ręcznie, link bez UTM-ów), wnioski sprzed 20.11.2026 i klienci dodani w panelu. Google Ads = kliknięcie w reklamę (identyfikator kliknięcia albo oznaczenie kampanii w adresie).
+          {admin ? '' : 'Wnioski Twoich klientów i Twoje sprzedaże. '}{OPIS_BRAKU} Google Ads = kliknięcie w reklamę (identyfikator kliknięcia albo oznaczenie kampanii w adresie).
+          Asystent AI i Wyszukiwarka — po domenie strony, z której klient przyszedł (odsyłacz); asystent także po oznaczeniu <code>utm_source</code> w adresie.
+          {#if stronyWejscia === null}<strong data-zrodla-stara-baza>Do aktualizacji bazy źródła rozpoznawane po odsyłaczu są liczone jako „Inne” — lista klientów nazywa je już „Asystent AI” i „Wyszukiwarka”.</strong>{/if}
           {#if zr.ucieto}<strong>{` Pominięto ${zr.ucieto} najrzadszych grup kampanii i źródeł — sumy ich nie obejmują.`}</strong>{/if}
+        </p>
+      {/if}
+    </section>
+  {/if}
+
+  <!-- Strony wejścia (panel v.0.81): od której podstrony zaczęła się wizyta — na rodzaj źródła.
+       Własna sekcja i własne atrybuty data-*: testy tabeli „Według źródła" liczą elementy w section[data-zrodla]. -->
+  {#if zr}
+    <section class="card blok" aria-labelledby="st-strony" data-strony-wejscia>
+      <h2 id="st-strony">Strony wejścia</h2>
+      {#if stronyWejscia === null}
+        <p class="muted pusto-stron" data-strony-brak-w-bazie>Podział na strony wejścia pojawi się po aktualizacji bazy.</p>
+      {:else}
+        <p class="muted wstep-stron">
+          Od której podstrony zaczęła się wizyta klienta — według rodzaju źródła, najwyżej dziesięć stron na rodzaj.
+        </p>
+        <div class="przewijanie">
+          <table class="strony">
+            <thead>
+              <tr>
+                <th scope="col">Strona wejścia</th><th scope="col" class="liczb">Wnioski</th>
+                <th scope="col" class="liczb">Sprzedane polisy</th><th scope="col" class="liczb">Prowizja</th>
+              </tr>
+            </thead>
+            {#each stronyWejscia as b (b.klucz)}
+              <tbody data-strony-rodzaj={b.klucz}>
+                <tr class="rodzaj-stron" data-strony-razem>
+                  <th scope="row">{b.etykieta}</th>
+                  <td class="liczb">{b.razem.wnioski}</td>
+                  <td class="liczb">{b.razem.sprzedaze}{bezKwot(b.razem)}</td>
+                  <td class="liczb">{kwota(b.razem.prowizja_suma)}{#if b.razem.bez_stawki}<span class="muted">{` (${sprzedazy(b.razem.bez_stawki)} bez stawki)`}</span>{/if}</td>
+                </tr>
+                {#each b.wiersze as w (w.typ === 'strona' ? `s:${w.sciezka}` : w.typ)}
+                  <!-- Odnośnik wyłącznie z `adres` (adresWejscia w src/lib/zrodlo.js: stały początek portalu + zwalidowana ścieżka). -->
+                  <tr class="pod-wiersz strona" data-strona={w.typ === 'strona' ? w.sciezka : undefined}
+                      data-strona-reszta={w.typ === 'strona' ? undefined : w.typ}>
+                    <th scope="row">
+                      {#if w.typ === 'strona' && w.adres}
+                        <a href={w.adres} target="_blank" rel="noopener noreferrer">{w.etykieta}</a>
+                      {:else if w.typ === 'pozostale'}
+                        {w.etykieta} ({w.stron})
+                      {:else}
+                        {w.etykieta}
+                      {/if}
+                    </th>
+                    <td class="liczb">{w.wnioski}</td>
+                    <td class="liczb">{w.sprzedaze}{bezKwot(w)}</td>
+                    <td class="liczb">{kwota(w.prowizja_suma)}{#if w.bez_stawki}<span class="muted">{` (${sprzedazy(w.bez_stawki)} bez stawki)`}</span>{/if}</td>
+                  </tr>
+                {:else}
+                  <tr class="pod-wiersz" data-strony-pusto><td colspan="4" class="muted">Brak wniosków i sprzedaży od asystentów AI w tym okresie.</td></tr>
+                {/each}
+              </tbody>
+            {/each}
+          </table>
+        </div>
+        <p class="muted przypis" data-strony-przypis>
+          Asystent AI to dolna granica: aplikacje bez odsyłacza są w „Brak danych”, odpowiedzi AI w wynikach Google i Bing — w „Wyszukiwarka”.
+          „Bez strony wejścia” — wnioski sprzed zapisywania strony wejścia i wizyty, przy których jej nie znamy.
+          Rodzaj bez żadnej strony wejścia nie ma tu bloku. {admin ? '' : 'Wnioski Twoich klientów i Twoje sprzedaże. '}
+          {#if zr.ucietoStron}<strong>{` Pominięto ${zr.ucietoStron} najrzadszych wierszy — liczby stron ich nie obejmują.`}</strong>{/if}
         </p>
       {/if}
     </section>
@@ -272,6 +348,12 @@
   .pod-wiersz th, .pod-wiersz td { font-size: .84rem; }
   .wciecie { color: var(--slate-500); }
   .przypis { margin: .7rem 0 0; font-size: .8rem; max-width: 52rem; }
+  .wstep-stron, .pusto-stron { margin: 0 0 .6rem; font-size: .85rem; }
+  .strony tbody + tbody tr:first-child th, .strony tbody + tbody tr:first-child td { border-top: 2px solid var(--slate-300); }
+  .strony tbody tr:last-child th, .strony tbody tr:last-child td { border-bottom: 1px solid var(--slate-200); }
+  .rodzaj-stron th, .rodzaj-stron td { font-weight: 700; }
+  /* Ścieżka ma do 151 znaków: łamie się w komórce zamiast rozpychać tabelę. */
+  .strona th { white-space: normal; overflow-wrap: anywhere; min-width: 12rem; }
   .uzupelnij { border-color: var(--amber-500); }
   .uzupelnij ul { margin: .5rem 0 0; padding-left: 1.1rem; }
   .pusto { text-align: center; margin: 1.5rem 0; }

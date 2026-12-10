@@ -601,16 +601,24 @@ export async function statystyki(sb, userId, parametry) {
 }
 
 /**
- * Statystyki według źródła leada (Statystyki → „Według źródła"): wnioski,
- * sprzedane polisy, składki roczne i prowizja na rodzaj źródła — Google Ads,
- * link agenta, inne, brak danych. Te same parametry (okres, agent) i ta sama
- * widoczność co `statystyki` — rozstrzyga SQL (ud_leady_statystyki_zrodla).
+ * Statystyki według źródła leada (Statystyki → „Według źródła" i „Strony
+ * wejścia"): wnioski, sprzedane polisy, składki roczne i prowizja na rodzaj
+ * źródła — Google Ads, link agenta, asystent AI, wyszukiwarka, inne, brak
+ * danych. Te same parametry (okres, agent) i ta sama widoczność co
+ * `statystyki` — rozstrzyga SQL (ud_leady_statystyki_zrodla).
  *
- * SQL oddaje surowe grupy (platne, utm_source, …); rodzaj liczy
+ * SQL oddaje surowe grupy (platne, utm_source, odsylacz, …); rodzaj liczy
  * `zrodlaWStatystykach` z src/lib/zrodlo.js — ta sama reguła co na liście
  * klientów i na karcie. Funkcji SQL może jeszcze nie być w bazie (panel
  * wdrożony przed migracją): wtedy osobny komunikat, a strona pokazuje resztę
  * statystyk bez tej sekcji.
+ *
+ * Etap 1b (panel v.0.81): funkcja oddaje też tablicę `strony` (podział po
+ * stronie wejścia) i `stron_wszystkich`. Baza bez migracji 1b jej nie ma —
+ * wtedy `strony: null`: strona pokazuje zdanie zamiast podziału i dopisuje
+ * w przypisie, że źródła z odsyłacza są do aktualizacji bazy liczone jako
+ * „Inne" (stara funkcja nie oddaje `odsylacz`, a lista klientów czyta go
+ * wprost z form_data).
  * @param {any} sb @param {string} userId @param {URLSearchParams | Record<string, unknown>} parametry
  */
 export async function statystykiZrodel(sb, userId, parametry) {
@@ -632,12 +640,16 @@ export async function statystykiZrodel(sb, userId, parametry) {
   }
   if (!data) throw blad(403, 'Brak dostępu do statystyk.');
   const grupy = Array.isArray(data.grupy) ? data.grupy : [];
+  // Tablica `strony` to znak, że baza zna etap 1b (funkcja oddaje ją zawsze, także pustą).
+  const strony = Array.isArray(data.strony) ? data.strony : null;
   return {
-    ...zrodlaWStatystykach(grupy),
+    ...zrodlaWStatystykach(grupy, strony),
     okres,
     agent: data.agent ?? null,
     // Grup ponad limit SQL (500) nie ma w sumach — strona to mówi.
     ucieto: Math.max(0, (Number(data.grup_wszystkich) || 0) - grupy.length),
+    // To samo dla wierszy „Stron wejścia" (osobny limit 500 w tej samej funkcji).
+    ucietoStron: strony ? Math.max(0, (Number(data.stron_wszystkich) || 0) - strony.length) : 0,
   };
 }
 

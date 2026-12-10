@@ -15,6 +15,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import { createAdminClient } from '$lib/server/supabase.js';
 import { lejek } from '$lib/lejek.js';
 import { klikniecia, odTygodnia, dzisWPolsce, MIEJSC } from '$lib/klikniecia.js';
+import { kliknieciaWejscia } from '$lib/server/klikniecia.js';
 
 /**
  * Czy treść zgody na kontakt (ZGODA_KONTAKT w @ud/wniosek) jest zatwierdzona.
@@ -41,7 +42,8 @@ export async function load({ locals }) {
   await wymagajSesji(locals);
   const sb = createAdminClient();
 
-  const [szkice, widok, klik] = await Promise.all([
+  const dzis = dzisWPolsce();
+  const [szkice, widok, klik, wejscia] = await Promise.all([
     sb.from('ud_wnioski_szkice')
       .select('id, created_at, updated_at, ostatni_krok, imie, email, phone, przypomnienie_wyslane_at')
       .eq('zgoda_kontakt', true)
@@ -58,7 +60,12 @@ export async function load({ locals }) {
     // ile by różnych `?z=` nie było (limit 1000 wierszy PostgREST nie tnie).
     // Od migracji 20261120100000 każdy wiersz ma też `z_reklamy` (wejścia
     // z płatnego kliknięcia); przed nią go nie ma i strona o reklamie milczy.
-    sb.rpc('ud_klikniecia_tabela', { p_od: odTygodnia(dzisWPolsce()), p_miejsc: MIEJSC }),
+    sb.rpc('ud_klikniecia_tabela', { p_od: odTygodnia(dzis), p_miejsc: MIEJSC }),
+    // Druga tabela karty kliknięć (panel v.0.81): skąd przyszli klikający — strona
+    // wejścia, rodzaj źródła, odsyłacz. Zapytanie i zwijanie w src/lib/server/klikniecia.js;
+    // funkcja nigdy nie rzuca, a brak `ud_klikniecia_wejscia` w bazie (panel przed
+    // migracją etapu 1b) to jedno zdanie w tej sekcji — reszta strony bez zmian.
+    kliknieciaWejscia(sb, dzis),
   ]);
 
   return {
@@ -67,6 +74,8 @@ export async function load({ locals }) {
     // Osobny błąd: tabela kliknięć to dodatek, nie może zasłonić listy osób do kontaktu.
     klik: klikniecia(klik.data || []),
     klikError: klik.error?.message || '',
+    // { wejscia, stan: 'ok' | 'brak-w-bazie' | 'blad', komunikat } — osobny stan tej jednej tabeli.
+    wejscia,
     zgodaZatwierdzona: ZGODA_ZATWIERDZONA,
     loadError: szkice.error?.message || widok.error?.message || '',
   };

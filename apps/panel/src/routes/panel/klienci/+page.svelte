@@ -10,7 +10,7 @@
    * używają strzałki „Poprzedni / Następny klient" na karcie.
    */
   import { dateP, money } from '$lib/format.js';
-  import { ETYKIETY_ZRODLA, KLUCZE_ZRODLA } from '$lib/zrodlo.js';
+  import { ETYKIETY_ZRODLA, KLASY_ZRODLA, KLUCZE_ZRODLA } from '$lib/zrodlo.js';
   import { listaWidoku, wWidoku, zapytanieListy } from '$lib/klienci/lista.js';
   import { akcjeKlienta, numerTel } from '$lib/klienci/menu.js';
   import { czyKlikOtwieraMenu, czyNatywneMenu } from '$lib/menuKontekstowe.js';
@@ -35,8 +35,8 @@
   const lista = $derived(listaWidoku(data.clients, filtry));
   /** @param {string | null} k */
   const adresZrodla = (k) => `/panel/klienci${zapytanieListy({ archiwum: data.archiwum, zrodlo: k })}`;
-  /** @type {Record<string, string>} */
-  const ZRODLO_KLASA = { ads: 'badge-chosen', agent: 'badge-sent', inne: 'badge-viewed', brak: 'badge-draft' };
+  // Podpowiedź odznaki: kampania i słowo kluczowe. Strony wejścia i odsyłacza tu
+  // NIE MA i lista ich nie dostaje (src/lib/server/klienci.js) — są na karcie klienta.
   /** @param {{ kampania?: string | null, slowo?: string | null } | undefined} z */
   const tytulZrodla = (z) => [z?.kampania && `Kampania: ${z.kampania}`, z?.slowo && `Słowo kluczowe: ${z.slowo}`].filter(Boolean).join(' · ') || undefined;
   /** @param {number | null | undefined} n */
@@ -199,7 +199,7 @@
                 {/if}
               </td>
               <td data-zrodlo={c.zrodlo?.klucz ?? 'brak'}>
-                <span class="badge {ZRODLO_KLASA[c.zrodlo?.klucz] ?? 'badge-draft'} zrodlo" title={tytulZrodla(c.zrodlo)}>{c.zrodlo?.etykieta ?? 'Brak danych'}</span>
+                <span class="badge {KLASY_ZRODLA[c.zrodlo?.klucz] ?? 'badge-draft'} zrodlo" title={tytulZrodla(c.zrodlo)}>{c.zrodlo?.etykieta ?? 'Brak danych'}</span>
                 {#if c.zrodlo?.kampania}<div class="muted kampania">{c.zrodlo.kampania}</div>{/if}
               </td>
               <td>

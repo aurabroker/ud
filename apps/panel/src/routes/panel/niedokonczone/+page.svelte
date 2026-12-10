@@ -1,7 +1,8 @@
 <script>
   import { enhance } from '$app/forms';
   import { KROKI } from '@ud/wniosek';
-  import { etykietaMiejsca, MIEJSC, TYGODNI } from '$lib/klikniecia.js';
+  import { etykietaMiejsca, MIEJSC, TYGODNI, WEJSC } from '$lib/klikniecia.js';
+  import { KLASY_ZRODLA } from '$lib/zrodlo.js';
 
   let { data, form } = $props();
 
@@ -22,6 +23,12 @@
 
   const procent = (n, baza) => (baza > 0 ? `${Math.round((n / baza) * 100)}%` : '—');
   const pierwszy = KROKI[0].id;
+
+  // „Skąd przyszli klikający" (panel v.0.81): wiersze zwinięte przez src/lib/klikniecia.js,
+  // rodzaj źródła z tej samej reguły co lista klientów i Statystyki. Odnośnik strony wejścia
+  // to wyłącznie `adres` (adresWejscia: stały początek portalu + zwalidowana ścieżka);
+  // odsyłacz jest zawsze tekstem.
+  const wej = $derived(data.wejscia?.wejscia ?? null);
 </script>
 
 <svelte:head><title>Niedokończone wnioski — Panel</title></svelte:head>
@@ -46,7 +53,7 @@
 {#if form?.error}<div class="error-box">{form.error}</div>{/if}
 
 <!-- Lejek ─────────────────────────────────────────────────────────────── -->
-<div class="card" style="margin-bottom:1.25rem;">
+<div class="card" style="margin-bottom:1.25rem;" data-lejek>
   <div class="card-pad" style="padding-bottom:.5rem;">
     <h2 style="font-size:1.05rem;">Lejek — gdzie odpadają</h2>
     <p class="muted" style="font-size:.85rem;">
@@ -100,7 +107,7 @@
 </div>
 
 <!-- Kup online ────────────────────────────────────────────────────────── -->
-<div class="card" style="margin-bottom:1.25rem;">
+<div class="card" style="margin-bottom:1.25rem;" data-klik-karta>
   <div class="card-pad" style="padding-bottom:.5rem;">
     <h2 style="font-size:1.05rem;">Kup online u Leadenhall — kliknięcia</h2>
     <p class="muted" style="font-size:.85rem;">
@@ -130,7 +137,7 @@
     </div>
   {:else}
     <div style="overflow-x:auto;">
-      <table>
+      <table data-klik-tabela>
         <thead>
           <tr>
             <th>Tydzień</th>
@@ -162,11 +169,70 @@
         Różnych miejsc: {data.klik.miejscWszystkich}; poza {MIEJSC} najczęstszymi są zebrane w „pozostałe".
       </p>
     {/if}
+
+    <!-- Skąd przyszli klikający (panel v.0.81): strona wejścia × źródło × odsyłacz, to samo okno co tabela wyżej.
+         Osobny stan: brak funkcji w bazie albo jej awaria to zdanie TUTAJ — tabela wyżej i lista niżej zostają. -->
+    <div data-klik-wejscia style="border-top:1px solid var(--slate-200);">
+      <div class="card-pad" style="padding-bottom:.5rem;">
+        <h3 style="font-size:.98rem;">Skąd przyszli klikający</h3>
+        {#if wej}
+          <p class="muted" style="font-size:.85rem;margin:.35rem 0 0;" data-klik-wejscia-opis>
+            Te same kliknięcia co wyżej, według pierwszej podstrony wizyty („strona wejścia") i źródła — rodzaj liczony tą samą
+            regułą co „Źródło" na liście klientów i w Statystykach. Odsyłacz to strona, z której klient do nas trafił:
+            zapisujemy samą domenę, nigdy pełny adres. „Bez danych" — kliknięcia sprzed zapisywania strony wejścia,
+            wizyty bez oznaczenia kampanii i bez odsyłacza oraz linki spoza portalu (np. z Facebooka albo z maila).
+          </p>
+        {/if}
+      </div>
+      {#if !wej}
+        <div class="card-pad" style="padding-top:0;">
+          {#if data.wejscia?.stan === 'brak-w-bazie'}
+            <p class="muted" style="font-size:.85rem;margin:0;" data-klik-wejscia-komunikat>{data.wejscia.komunikat}</p>
+          {:else}
+            <div class="error-box" style="margin:0;" data-klik-wejscia-komunikat>{data.wejscia?.komunikat || 'Nie udało się wczytać tabeli „Skąd przyszli klikający”.'}</div>
+          {/if}
+        </div>
+      {:else}
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>Strona wejścia</th><th>Źródło</th><th>Odsyłacz</th><th style="text-align:right;">Kliknięć</th></tr>
+            </thead>
+            <tbody>
+              {#each wej.wiersze as w (`${w.wejscie ?? ''}|${w.etykieta}|${w.odsylacz ?? ''}`)}
+                <tr data-klik-wejscie={w.wejscie ?? undefined} data-klik-wejscie-nieznane={w.wejscie ? undefined : ''}>
+                  <td style="overflow-wrap:anywhere;min-width:11rem;">
+                    {#if w.adres}<a href={w.adres} target="_blank" rel="noopener noreferrer">{w.strona}</a>
+                    {:else if w.wejscie}{w.strona}
+                    {:else}<span class="muted">{w.strona}</span>{/if}
+                  </td>
+                  <td><span class="badge {KLASY_ZRODLA[w.klucz] ?? 'badge-draft'}" style="overflow-wrap:anywhere;">{w.etykieta}</span></td>
+                  <td style="overflow-wrap:anywhere;">{#if w.odsylacz}{w.odsylacz}{:else}<span class="muted">—</span>{/if}</td>
+                  <td style="text-align:right;">{w.klikniec}</td>
+                </tr>
+              {/each}
+              {#if wej.pozostale}
+                <tr data-klik-wejscia-pozostale><td colspan="3" class="muted">pozostałe</td><td style="text-align:right;">{wej.pozostale}</td></tr>
+              {/if}
+              {#if wej.brak}
+                <tr data-klik-wejscia-brak><td colspan="3" class="muted">bez danych</td><td style="text-align:right;">{wej.brak}</td></tr>
+              {/if}
+              <tr style="font-weight:700;" data-klik-wejscia-razem><td colspan="3">Razem</td><td style="text-align:right;">{wej.razem}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        {#if wej.pozostale}
+          <p class="card-pad muted" style="font-size:.85rem;margin:0;" data-klik-wejscia-ile>
+            {#if wej.grupWszystkich}Różnych wejść (strona × źródło): {wej.grupWszystkich}; poza {WEJSC} najczęstszymi są zebrane w „pozostałe".{:else}Poza {WEJSC} najczęstszymi wejścia są zebrane w „pozostałe".{/if}
+          </p>
+        {/if}
+      {/if}
+    </div>
   {/if}
 </div>
 
 <!-- Lista ─────────────────────────────────────────────────────────────── -->
-<div class="card">
+<div class="card" data-szkice>
   {#if data.szkice.length === 0}
     <div class="card-pad muted" style="text-align:center;padding:2.5rem 1rem;">
       Brak niedokończonych wniosków ze zgodą na kontakt.

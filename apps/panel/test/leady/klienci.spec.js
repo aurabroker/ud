@@ -10,6 +10,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { adres, reset, sql } from './pomocnicy.js';
+import { OPIS_BRAKU } from '../../src/lib/zrodlo.js';
 
 test.beforeEach(async ({ request }) => { await reset(request); });
 
@@ -150,6 +151,10 @@ test('filtr źródła w adresie: plakietki z liczbami, łączy się z widokiem A
   await expect(filtr('agent').locator('.ile')).toHaveText('1');
   await expect(filtr('inne').locator('.ile')).toHaveText('1');
   await expect(filtr('brak').locator('.ile')).toHaveText(String(wszyscy - 4));
+  // Etap 1b: sześć rodzajów w stałej kolejności; nowe stoją także z zerem.
+  await expect(page.locator('[data-zrodlo-filtr]')).toHaveText([/^Wszystkie/, /^Google Ads/, /^Link agenta/, /^Asystent AI/, /^Wyszukiwarka/, /^Inne/, /^Brak danych/]);
+  await expect(filtr('ai').locator('.ile')).toHaveText('0');
+  await expect(filtr('wyszukiwarka').locator('.ile')).toHaveText('0');
   await expect(filtr('ads')).toHaveAttribute('href', '/panel/klienci?zrodlo=ads');
   await expect(filtr('wszystkie')).toHaveAttribute('href', '/panel/klienci');
 
@@ -214,7 +219,9 @@ test('karta klienta: sekcja „Źródło" — rodzaj, kampania, słowo; identyfi
   expect(d.client.form_data.med_heart).toBe('ODPOWIEDZ-ANKIETY');
   expect(d.client.form_data.zrodlo).toEqual({ utm_source: 'ads', utm_medium: 'internet', utm_campaign: 'jesien26',
     utm_term: 'utratadochodu', platne: true, zgoda_marketing: true });
-  expect(d.zrodlo).toEqual({ klucz: 'ads', etykieta: 'Google Ads', kampania: 'jesien26', slowo: 'utratadochodu' });
+  expect(d.zrodlo).toEqual({ klucz: 'ads', etykieta: 'Google Ads', kampania: 'jesien26', slowo: 'utratadochodu', wejscie: null, odsylacz: null });
+  // Bez strony wejścia i odsyłacza w danych nie ma też ich wierszy.
+  await expect(sekcja.locator('[data-zrodlo-wejscie], [data-zrodlo-odsylacz]')).toHaveCount(0);
   // W bazie identyfikator został — panel go tylko nie pokazuje.
   expect(await sql(request, `select form_data->'zrodlo'->>'gclid' from public.ud_clients where full_name = 'Anna Kowalska'`)).toBe('GCLID-SEKRET-1');
 });
@@ -235,7 +242,156 @@ test('karta klienta: kampania z gad_campaignid, link agenta bez kampanii, „Bra
   await karta(page, request, 'adm', 'Ewa Mazur');
   await expect(page.locator('[data-zrodlo-karta]')).toHaveAttribute('data-zrodlo-karta', 'brak');
   await expect(page.locator('[data-zrodlo-rodzaj]')).toHaveText('Brak danych');
-  await expect(page.locator('[data-zrodlo-brak]')).toHaveText('Wejście bez parametrów kampanii (wyszukiwarka, adres wpisany ręcznie, link bez UTM-ów), wniosek sprzed zapisywania źródła albo klient dodany w panelu.');
+  // Jedno zdanie o „Brak danych" dla karty i Statystyk (OPIS_BRAKU) — bez wyszukiwarki, która ma od etapu 1b własny rodzaj.
+  await expect(page.locator('[data-zrodlo-brak]')).toHaveText('„Brak danych” to wejście bez oznaczenia kampanii i bez odsyłacza z innej strony (adres wpisany ręcznie, zakładka, poczta, komunikator, aplikacja, która odsyłacza nie podaje), wejście sprzed zapisywania odsyłacza, wniosek sprzed 20.11.2026 albo klient dodany w panelu.');
+  await expect(page.locator('[data-zrodlo-brak]')).toHaveText(OPIS_BRAKU);
+});
+
+// ─── Etap 1b (panel v.0.81): Asystent AI, Wyszukiwarka, strona wejścia i odsyłacz ───────────
+// Anna: Perplexity → wpis bloga; Bartek: utm_source=chatgpt.com (wniosek sprzed 1b, bez strony);
+// Celina: Google → kalkulator; Dariusz: zwykła strona; Ewa: Copilot (najdłuższa etykieta asystenta).
+async function zrodla1b(request) {
+  const z = (nazwa, zrodlo) => `update public.ud_clients set form_data = '${JSON.stringify({ med_heart: 'ODPOWIEDZ-ANKIETY',
+    zrodlo: { platne: false, zgoda_marketing: false, ...zrodlo } }).replace(/'/g, "''")}' where full_name = '${nazwa}';`;
+  await sql(request, [
+    z('Anna Kowalska', { odsylacz: 'www.perplexity.ai', strona_wejscia: '/blog/nowotwory-utrata-dochodu-b2b/' }),
+    z('Bartek Nowak', { utm_source: 'chatgpt.com', utm_campaign: 'kampania-z-chatu' }),
+    z('Celina Zielińska', { odsylacz: 'www.google.pl', strona_wejscia: '/kalkulator/' }),
+    z('Dariusz Wójcik', { odsylacz: 'forum.przyklad.example', strona_wejscia: '/wylaczenia/' }),
+    z('Ewa Mazur', { odsylacz: 'copilot.microsoft.com', strona_wejscia: '/' }),
+  ].join('\n'));
+}
+
+test('lista 1b: plakietki „Asystent AI" i „Wyszukiwarka" z licznikami i filtrem; strony wejścia i odsyłacza nie ma w podpowiedzi ani w danych listy', async ({ page, request }) => {
+  await zrodla1b(request);
+  const wszyscy = Number(await sql(request, 'select count(*) from public.ud_clients'));
+  await wczytaj(page, request, 'adm');
+  const filtr = (k) => page.locator(`[data-zrodlo-filtr="${k}"]`);
+
+  await expect(zrodlo(page, 'Anna Kowalska')).toHaveAttribute('data-zrodlo', 'ai');
+  await expect(zrodlo(page, 'Anna Kowalska').locator('.badge')).toHaveText('Asystent AI: perplexity.ai');
+  await expect(zrodlo(page, 'Anna Kowalska').locator('.badge')).toHaveClass(/\bbadge-ai\b/);
+  await expect(zrodlo(page, 'Bartek Nowak').locator('.badge')).toHaveText('Asystent AI: chatgpt.com');
+  await expect(zrodlo(page, 'Ewa Mazur').locator('.badge')).toHaveText('Asystent AI: copilot.microsoft.com');
+  await expect(zrodlo(page, 'Celina Zielińska')).toHaveAttribute('data-zrodlo', 'wyszukiwarka');
+  await expect(zrodlo(page, 'Celina Zielińska').locator('.badge')).toHaveText('Wyszukiwarka: Google');
+  await expect(zrodlo(page, 'Celina Zielińska').locator('.badge')).toHaveClass(/\bbadge-szukaj\b/);
+  await expect(zrodlo(page, 'Dariusz Wójcik').locator('.badge')).toHaveText('Inne: forum.przyklad.example');
+  await expect(zrodlo(page, 'Dariusz Wójcik').locator('.badge')).toHaveClass(/\bbadge-viewed\b/);
+
+  await expect(filtr('ai').locator('.ile')).toHaveText('3');
+  await expect(filtr('wyszukiwarka').locator('.ile')).toHaveText('1');
+  await expect(filtr('inne').locator('.ile')).toHaveText('1');
+  await expect(filtr('brak').locator('.ile')).toHaveText(String(wszyscy - 5));
+  await expect(filtr('ai')).toHaveAttribute('href', '/panel/klienci?zrodlo=ai');
+  await expect(filtr('wyszukiwarka')).toHaveAttribute('href', '/panel/klienci?zrodlo=wyszukiwarka');
+
+  // Podpowiedź odznaki: kampania i słowo jak dotąd — bez strony wejścia i bez odsyłacza (te są tylko na karcie).
+  await expect(zrodlo(page, 'Bartek Nowak').locator('.badge')).toHaveAttribute('title', 'Kampania: kampania-z-chatu');
+  await expect(zrodlo(page, 'Anna Kowalska').locator('.badge')).not.toHaveAttribute('title', /.+/);
+  // Dane listy (to, po czym szuka pole „Szukaj") nie niosą strony wejścia ani surowego odsyłacza:
+  // strona wejścia bywa artykułem o chorobie, a lista stoi obok nazwisk wszystkich klientów.
+  const dane = await daneStrony(page);
+  expect(dane).not.toMatch(/nowotwory|wylaczenia|kalkulator|strona_wejscia|"wejscie"|"odsylacz"|www\.perplexity\.ai|www\.google\.pl/);
+  expect(dane).not.toContain('ODPOWIEDZ-ANKIETY');
+  expect(await page.locator('table').innerHTML()).not.toMatch(/nowotwory|\/wylaczenia\/|www\.perplexity\.ai/);
+
+  await wczytaj(page, request, 'adm', '?zrodlo=ai');
+  await expect(filtr('ai')).toHaveAttribute('aria-current', 'page');
+  await expect(nazwy(page)).toHaveText(['Ewa Mazur', 'Bartek Nowak', 'Anna Kowalska']);     // najnowsi u góry
+  await expect(wiersz(page, 'Anna Kowalska').locator('.nazwa-klienta')).toHaveAttribute('href', /^\/panel\/klienci\/[0-9a-f-]{36}\?zrodlo=ai$/);
+  await wczytaj(page, request, 'adm', '?zrodlo=wyszukiwarka');
+  await expect(nazwy(page)).toHaveText(['Celina Zielińska']);
+  await sql(request, `update public.ud_leady set zarchiwizowano_at = now() where id = tt.lead('Celina Zielińska')`);
+  await wczytaj(page, request, 'adm', '?zrodlo=wyszukiwarka');
+  await expect(page.locator('tbody tr')).toHaveCount(0);
+  await expect(page.locator('body')).toContainText('Brak klientów ze źródłem „Wyszukiwarka".');
+});
+
+test('karta 1b: „Strona wejścia" jako odnośnik do portalu (nowa karta, noopener noreferrer), „Odsyłacz" zawsze tekstem', async ({ page, request }) => {
+  await zrodla1b(request);
+  await karta(page, request, 'adm', 'Anna Kowalska');
+  const sekcja = page.locator('[data-zrodlo-karta]');
+  await expect(sekcja).toHaveAttribute('data-zrodlo-karta', 'ai');
+  await expect(sekcja.locator('[data-zrodlo-rodzaj]')).toHaveText('Asystent AI: perplexity.ai');
+  await expect(sekcja.locator('[data-zrodlo-rodzaj]')).toHaveClass(/\bbadge-ai\b/);
+  await expect(sekcja.locator('tr td:first-child')).toHaveText(['Rodzaj', 'Strona wejścia', 'Odsyłacz']);
+
+  const wejscie = sekcja.locator('[data-zrodlo-wejscie]');
+  await expect(wejscie).toHaveText('/blog/nowotwory-utrata-dochodu-b2b/');
+  await expect(wejscie.locator('a')).toHaveAttribute('href', 'https://utratadochodu.pl/blog/nowotwory-utrata-dochodu-b2b/');
+  await expect(wejscie.locator('a')).toHaveAttribute('target', '_blank');
+  await expect(wejscie.locator('a')).toHaveAttribute('rel', 'noopener noreferrer');
+  // Odsyłacz: pełny host (z „www."), tekst — nigdy odnośnik.
+  await expect(sekcja.locator('[data-zrodlo-odsylacz]')).toHaveText('www.perplexity.ai');
+  await expect(sekcja.locator('[data-zrodlo-odsylacz] a')).toHaveCount(0);
+  await expect(sekcja.locator('a')).toHaveCount(1);
+  await expect(sekcja.locator('[data-zrodlo-brak]')).toHaveCount(0);
+
+  const d = JSON.parse(await daneStrony(page));
+  expect(d.zrodlo).toEqual({ klucz: 'ai', etykieta: 'Asystent AI: perplexity.ai', kampania: null, slowo: null,
+    wejscie: '/blog/nowotwory-utrata-dochodu-b2b/', odsylacz: 'www.perplexity.ai' });
+  // Poprawne wartości zostają w kopii form_data (reszta wniosku też).
+  expect(d.client.form_data.zrodlo).toEqual({ platne: false, zgoda_marketing: false, odsylacz: 'www.perplexity.ai',
+    strona_wejscia: '/blog/nowotwory-utrata-dochodu-b2b/' });
+  expect(d.client.form_data.med_heart).toBe('ODPOWIEDZ-ANKIETY');
+
+  // Wniosek sprzed 1b (samo utm_source=chatgpt.com): asystent, kampania, bez dwóch nowych wierszy.
+  await karta(page, request, 'adm', 'Bartek Nowak');
+  await expect(page.locator('[data-zrodlo-rodzaj]')).toHaveText('Asystent AI: chatgpt.com');
+  await expect(page.locator('[data-zrodlo-karta] tr td:first-child')).toHaveText(['Rodzaj', 'Kampania']);
+  await karta(page, request, 'adm', 'Celina Zielińska');
+  await expect(page.locator('[data-zrodlo-karta]')).toHaveAttribute('data-zrodlo-karta', 'wyszukiwarka');
+  await expect(page.locator('[data-zrodlo-rodzaj]')).toHaveText('Wyszukiwarka: Google');
+  await expect(page.locator('[data-zrodlo-rodzaj]')).toHaveClass(/\bbadge-szukaj\b/);
+  await expect(page.locator('[data-zrodlo-wejscie] a')).toHaveAttribute('href', 'https://utratadochodu.pl/kalkulator/');
+  await expect(page.locator('[data-zrodlo-odsylacz]')).toHaveText('www.google.pl');
+});
+
+test('karta 1b: podrobione wartości nie dają wiersza ani odnośnika i nie jadą do przeglądarki; /kup-online zostaje tekstem', async ({ page, request }) => {
+  // form-submit kopiuje ciało żądania: w form_data.zrodlo może stać cokolwiek.
+  const podrob = async (zrodlo) => sql(request, `update public.ud_clients set form_data = '${JSON.stringify({ zrodlo: { platne: false, ...zrodlo } }).replace(/'/g, "''")}'
+     where full_name = 'Anna Kowalska'`);
+  const bezSladu = async () => {
+    const html = await page.content();
+    expect(html).not.toMatch(/PODROBIONE|evil|javascript:/i);
+    for (const href of await page.locator('[data-zrodlo-karta] a').evaluateAll((a) => a.map((x) => x.getAttribute('href')))) {
+      expect(href).toMatch(/^https:\/\/utratadochodu\.pl\/[a-z0-9/_-]*$/);
+    }
+  };
+
+  for (const strona_wejscia of ['//evil.example/PODROBIONE', '//evil', 'javascript:alert("PODROBIONE")', '/blog/x/?q=PODROBIONE', '/Blog/PODROBIONE/',
+    'https://evil.example/PODROBIONE', ' /blog/podrobione-evil/']) {
+    await podrob({ odsylacz: 'www.google.com', strona_wejscia });
+    await karta(page, request, 'adm', 'Anna Kowalska');
+    await expect(page.locator('[data-zrodlo-wejscie]'), strona_wejscia).toHaveCount(0);
+    await expect(page.locator('[data-zrodlo-karta] a'), strona_wejscia).toHaveCount(0);
+    await expect(page.locator('[data-zrodlo-odsylacz]')).toHaveText('www.google.com');       // poprawny odsyłacz zostaje
+    await bezSladu();
+    const d = JSON.parse(await daneStrony(page));
+    expect(d.zrodlo.wejscie, strona_wejscia).toBeNull();
+    expect(d.client.form_data.zrodlo, strona_wejscia).toEqual({ platne: false, odsylacz: 'www.google.com' });
+  }
+
+  for (const odsylacz of ['https://www.perplexity.ai/search?q=PODROBIONE', 'www.perplexity.ai/PODROBIONE', 'EVIL.example', 'evil.example PODROBIONE', 42]) {
+    await podrob({ odsylacz, strona_wejscia: '/blog/x/' });
+    await karta(page, request, 'adm', 'Anna Kowalska');
+    await expect(page.locator('[data-zrodlo-odsylacz]'), String(odsylacz)).toHaveCount(0);
+    await expect(page.locator('[data-zrodlo-rodzaj]')).toHaveText('Inne');                    // jak bez odsyłacza
+    await expect(page.locator('[data-zrodlo-wejscie] a')).toHaveAttribute('href', 'https://utratadochodu.pl/blog/x/');
+    await bezSladu();
+    const d = JSON.parse(await daneStrony(page));
+    expect(d.zrodlo.odsylacz, String(odsylacz)).toBeNull();
+    expect(d.client.form_data.zrodlo, String(odsylacz)).toEqual({ platne: false, strona_wejscia: '/blog/x/' });
+  }
+
+  // Ścieżka pasuje do wzorca, ale to licznik z przekierowaniem do Leadenhall: tekst jest, odnośnika nie ma.
+  for (const strona_wejscia of ['/kup-online', '/kup-online/x', '/pobierz/abc', '/owu/dokument', '/media/plik']) {
+    await podrob({ odsylacz: 'www.google.com', strona_wejscia });
+    await karta(page, request, 'adm', 'Anna Kowalska');
+    await expect(page.locator('[data-zrodlo-wejscie]'), strona_wejscia).toHaveText(strona_wejscia);
+    await expect(page.locator('[data-zrodlo-karta] a'), strona_wejscia).toHaveCount(0);
+  }
 });
 
 test('karta klienta: agent widzi tylko klientów swoich leadów (cudzy = 404)', async ({ page, request }) => {

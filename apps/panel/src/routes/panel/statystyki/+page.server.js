@@ -6,6 +6,9 @@
  * „Według źródła" (ud_leady_statystyki_zrodla, panel v.0.80) ładuje się
  * OSOBNO: jego awaria — także brak funkcji w bazie, gdy panel wyjdzie przed
  * migracją — pokazuje komunikat w tej jednej sekcji i nie zasłania reszty.
+ * „Strony wejścia" (panel v.0.81) to ta sama odpowiedź tej samej funkcji
+ * (tablica `strony`) — bez trzeciego zapytania; baza bez migracji etapu 1b
+ * daje `zr.strony === null` i zdanie na stronie zamiast podziału.
  *
  * Przed obiema najpierw synchronizacja leadów (jak przy tablicy i liście
  * klientów): leady powstają tylko w `ud_leady_synchronizuj()`, a statystyki

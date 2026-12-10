@@ -12,7 +12,7 @@ import { akcjaKlienta } from '../klienci/akcja.js';
 import { porownajKlientow, sasiedzi, zapytanieListy } from '../klienci/lista.js';
 import { najnowszaWyslana, stanOferty } from '../klienci/oferta.js';
 import { kwotaZTekstu } from '../leady/model.js';
-import { bezIdentyfikatorow, opisZrodla } from '../zrodlo.js';
+import { doPrzegladarki, opisZrodla } from '../zrodlo.js';
 
 /**
  * Zapytanie zawężone do klientów widocznych dla użytkownika (null = wszyscy,
@@ -35,8 +35,10 @@ const zawezenie = (widoczni) => (/** @type {any} */ zapytanie, /** @type {string
  * i `kolumnyLeada`.
  *
  * Wiersz: { id, created_at, archiwum, zrodlo, klient, lead }. `zrodlo` to opis
- * (bez identyfikatorów kliknięcia), `klient` — wiersz z bazy z surowym
- * `zrodlo` i kodem agenta: zostaje na serwerze.
+ * (bez identyfikatorów kliknięcia; od etapu 1b także ze zwalidowaną stroną
+ * wejścia i odsyłaczem — te dwie wartości lista wycina przed wysłaniem, patrz
+ * listaKlientow), `klient` — wiersz z bazy z surowym `zrodlo` i kodem agenta:
+ * zostaje na serwerze.
  *
  * @param {any} sb @param {string[] | null} widoczni  z klienciWidoczni()
  * @param {{ kolumnyKlienta?: string[], kolumnyLeada?: string[] }} [opcje]
@@ -120,14 +122,19 @@ export async function listaKlientow(sb, userId) {
   // Surowe `zrodlo`, kod agenta i tekst kwoty zostają tutaj: do przeglądarki
   // idzie tylko opis źródła (rodzaj, kampania, słowo) — identyfikator
   // kliknięcia nigdy — i kwota świadczenia jako liczba.
+  // Strony wejścia i odsyłacza LISTA NIE WYSYŁA (panel v.0.81): strona wejścia
+  // bywa artykułem o chorobie, a dane listy stoją w przeglądarce obok nazwisk
+  // wszystkich klientów i zasilają pole „Szukaj". Obie wartości są na karcie
+  // klienta; lista pokazuje sam rodzaj.
   return wiersze.map(({ archiwum, zrodlo, klient, lead }) => {
     const { zrodlo: _surowe, affiliate_code_used: _kod, temp_incapacity_sum, ...c } = klient;
+    const { wejscie: _wejscie, odsylacz: _odsylacz, ...opis } = zrodlo;
     return {
       ...c,
       owner_name: c.referred_by ? (owners[c.referred_by] || 'nieznany user') : null,
       akcja: akcjaKlienta(lead, lead ? etapPo.get(lead.etap_id) : null, dzis),
       archiwum,
-      zrodlo,
+      zrodlo: opis,
       swiadczenie: swiadczenieZKolumny(temp_incapacity_sum),
       oferta: stanOferty(najnowszaWyslana(ofertyKlienta.get(c.id))),
     };
@@ -158,7 +165,10 @@ export async function sasiedziKlienta(sb, userId, klientId, filtry) {
  * widzi — strona odpowiada wtedy 404, bez zdradzania, że klient istnieje.
  *
  * `form_data` idzie do przeglądarki bez identyfikatorów kliknięcia
- * (gclid/gbraid/wbraid); źródło jako opis z src/lib/zrodlo.js.
+ * (gclid/gbraid/wbraid) i bez niezwalidowanych `zrodlo.odsylacz`
+ * / `zrodlo.strona_wejscia` (doPrzegladarki); źródło jako opis
+ * z src/lib/zrodlo.js — karta rysuje stronę wejścia i odsyłacz wyłącznie
+ * z niego (`zrodlo.wejscie`, `zrodlo.odsylacz`).
  *
  * `nawigacja` — strzałki „Poprzedni / Następny klient" po liście z filtrami,
  * z którymi agent przyszedł (`filtry` z adresu karty, src/lib/klienci/lista.js),
@@ -200,7 +210,7 @@ export async function kartaKlienta(sb, userId, klientId, filtry = { archiwum: fa
     : { data: [] };
 
   return {
-    client: { ...client, form_data: bezIdentyfikatorow(client.form_data) },
+    client: { ...client, form_data: doPrzegladarki(client.form_data) },
     zrodlo: opisZrodla({ form_data: client.form_data, affiliate_code_used: client.affiliate_code_used }),
     owner_name,
     offers: offers || [],

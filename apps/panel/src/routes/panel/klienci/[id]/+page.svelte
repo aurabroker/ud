@@ -1,6 +1,7 @@
 <script>
   import { dateP, dateTimeP, offerNoDisplay } from '$lib/format.js';
   import { wybranyWariant, krotkiOpis } from '$lib/wybranyWariant.js';
+  import { KLASY_ZRODLA, OPIS_BRAKU, adresWejscia } from '$lib/zrodlo.js';
   let { data } = $props();
   // $derived, nie stała: strzałki „Poprzedni / Następny klient" zmieniają tylko
   // parametr trasy, więc SvelteKit nie tworzy strony od nowa — podaje nowe `data`.
@@ -70,9 +71,13 @@
 
   // Źródło wizyty z form_data.zrodlo (src/lib/zrodlo.js). Identyfikatora
   // kliknięcia tu nie ma i nie będzie — serwer go wycina.
+  // Stronę wejścia i odsyłacz (panel v.0.81) czytamy WYŁĄCZNIE z opisu
+  // (`data.zrodlo.wejscie`, `.odsylacz` — zwalidowane wzorcem), nigdy
+  // z `data.client.form_data`: tamte wartości wpisuje każdy, kto przejdzie
+  // Turnstile. Odnośnik strony wejścia daje tylko adresWejscia() (stały początek
+  // portalu + zwalidowana ścieżka); odsyłacz jest zawsze tekstem.
   const zr = $derived(data.zrodlo);
-  /** @type {Record<string, string>} */
-  const ZRODLO_KLASA = { ads: 'badge-chosen', agent: 'badge-sent', inne: 'badge-viewed', brak: 'badge-draft' };
+  const adresStrony = $derived(adresWejscia(zr?.wejscie));
 </script>
 
 <svelte:head><title>{c.full_name} — Karta klienta</title></svelte:head>
@@ -156,7 +161,8 @@
       <tbody>
         <tr>
           <td class="muted">Rodzaj</td>
-          <td style="text-align:right;font-weight:600;"><span class="badge {ZRODLO_KLASA[zr?.klucz] ?? 'badge-draft'}" data-zrodlo-rodzaj>{zr?.etykieta ?? 'Brak danych'}</span></td>
+          <!-- Etykieta z hosta ma do 46 znaków bez spacji („Inne: <host>"): łamie się w komórce, żeby karta mieściła się na telefonie. -->
+          <td style="text-align:right;font-weight:600;overflow-wrap:anywhere;"><span class="badge {KLASY_ZRODLA[zr?.klucz] ?? 'badge-draft'}" data-zrodlo-rodzaj>{zr?.etykieta ?? 'Brak danych'}</span></td>
         </tr>
         {#if zr?.kampania}
           <tr><td class="muted">Kampania</td><td style="text-align:right;font-weight:600;word-break:break-word;" data-zrodlo-kampania>{zr.kampania}</td></tr>
@@ -164,10 +170,24 @@
         {#if zr?.slowo}
           <tr><td class="muted">Słowo kluczowe</td><td style="text-align:right;font-weight:600;word-break:break-word;" data-zrodlo-slowo>{zr.slowo}</td></tr>
         {/if}
+        {#if zr?.wejscie}
+          <!-- Pierwsza strona wizyty w naszym serwisie. Nowa karta bez odsyłacza: portal nie może
+               policzyć wejścia agenta z panelu jako źródła. -->
+          <tr>
+            <td class="muted">Strona wejścia</td>
+            <td style="text-align:right;font-weight:600;overflow-wrap:anywhere;" data-zrodlo-wejscie>
+              {#if adresStrony}<a href={adresStrony} target="_blank" rel="noopener noreferrer">{zr.wejscie}</a>{:else}{zr.wejscie}{/if}
+            </td>
+          </tr>
+        {/if}
+        {#if zr?.odsylacz}
+          <!-- Sama nazwa hosta strony, z której klient przyszedł — tekst, nigdy odnośnik. -->
+          <tr><td class="muted">Odsyłacz</td><td style="text-align:right;font-weight:600;overflow-wrap:anywhere;" data-zrodlo-odsylacz>{zr.odsylacz}</td></tr>
+        {/if}
       </tbody>
     </table>
     {#if !zr || zr.klucz === 'brak'}
-      <p class="muted" style="margin-top:.5rem;font-size:.82rem;" data-zrodlo-brak>Wejście bez parametrów kampanii (wyszukiwarka, adres wpisany ręcznie, link bez UTM-ów), wniosek sprzed zapisywania źródła albo klient dodany w panelu.</p>
+      <p class="muted" style="margin-top:.5rem;font-size:.82rem;" data-zrodlo-brak>{OPIS_BRAKU}</p>
     {/if}
   </div>
 

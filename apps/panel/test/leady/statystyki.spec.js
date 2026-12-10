@@ -10,6 +10,7 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { adres, leadId, reset, sql } from './pomocnicy.js';
+import { OPIS_BRAKU } from '../../src/lib/zrodlo.js';
 
 test.beforeEach(async ({ request }) => { await reset(request); });
 
@@ -168,7 +169,7 @@ test('według źródła: wnioski, sprzedane polisy, składki i prowizja na rodza
   const sekcja = page.locator('section[data-zrodla]');
   await expect(sekcja.getByRole('heading', { name: 'Według źródła' })).toBeVisible();
   await expect(sekcja.locator('thead th')).toHaveText(['Źródło', 'Wnioski', 'Sprzedane polisy', 'Składki roczne', 'Prowizja']);
-  await expect(sekcja.locator('tbody tr[data-zrodlo] th')).toHaveText(['Google Ads', 'Link agenta', 'Inne', 'Brak danych']);
+  await expect(sekcja.locator('tbody tr[data-zrodlo] th')).toHaveText(['Google Ads', 'Link agenta', 'Asystent AI', 'Wyszukiwarka', 'Inne', 'Brak danych']);
 
   // Jerzy (reklama, sprzedany: 3 600 × 15%) + Celina (reklama, bez sprzedaży).
   await expect(zrodloWiersz(page, 'ads')).toHaveText(['Google Ads', '2', '1', /^3[\s ]?600 zł$/, '540 zł']);
@@ -186,8 +187,155 @@ test('według źródła: wnioski, sprzedane polisy, składki i prowizja na rodza
   await expect(stat(page, 'prowizja')).toHaveText('540 zł');
 
   await expect(sekcja.locator('[data-zrodla-przypis]')).toContainText('Wnioski liczone po dacie wniosku, sprzedaż po dacie sprzedaży');
-  await expect(sekcja.locator('[data-zrodla-przypis]')).toContainText('„Brak danych” = wejście bez parametrów kampanii (wyszukiwarka, adres wpisany ręcznie, link bez UTM-ów), wnioski sprzed 20.11.2026 i klienci dodani w panelu');
+  // Jedno zdanie o „Brak danych" dla karty klienta i Statystyk (OPIS_BRAKU) — bez wyszukiwarki, która ma własny rodzaj.
+  await expect(sekcja.locator('[data-zrodla-przypis]')).toContainText('„Brak danych” to wejście bez oznaczenia kampanii i bez odsyłacza z innej strony (adres wpisany ręcznie, zakładka, poczta, komunikator, aplikacja, która odsyłacza nie podaje), wejście sprzed zapisywania odsyłacza, wniosek sprzed 20.11.2026 albo klient dodany w panelu.');
+  await expect(sekcja.locator('[data-zrodla-przypis]')).toContainText(OPIS_BRAKU);
+  await expect(sekcja.locator('[data-zrodla-przypis]')).not.toContainText('wyszukiwarka, adres wpisany ręcznie');
+  // Nowe rodzaje stoją w tabeli także z zerami.
+  await expect(zrodloWiersz(page, 'ai')).toHaveText(['Asystent AI', '0', '0', '0 zł', '0 zł']);
+  await expect(zrodloWiersz(page, 'wyszukiwarka')).toHaveText(['Wyszukiwarka', '0', '0', '0 zł', '0 zł']);
+  // Baza testowa ma migrację etapu 1b: zdania o starej bazie nie ma.
+  await expect(page.locator('[data-zrodla-stara-baza]')).toHaveCount(0);
   expect(await page.content()).not.toMatch(/SEKRET|gclid/);
+});
+
+// ─── Etap 1b (panel v.0.81): odsyłacz, „Asystent AI", „Wyszukiwarka", „Strony wejścia" ───
+// Ula: Jerzy (Perplexity, sprzedany 3 600 × 15%), Anna i Dariusz (utm_source=chatgpt.com), Filip (Messenger,
+// podrobiona strona wejścia), Henryk (newsletter). Olek: Celina i Karolina (Google).
+async function zrodla1b(request) {
+  const z = (nazwa, zrodlo) => `update public.ud_clients set form_data = '${JSON.stringify({ zrodlo: { platne: false, zgoda_marketing: false, ...zrodlo } })}'
+     where full_name = '${nazwa}';`;
+  await sql(request, [
+    z('Jerzy Duda', { odsylacz: 'www.perplexity.ai', strona_wejscia: '/blog/nowotwory-utrata-dochodu-b2b/' }),
+    z('Anna Kowalska', { utm_source: 'chatgpt.com', strona_wejscia: '/blog/nowotwory-utrata-dochodu-b2b/' }),
+    z('Dariusz Wójcik', { utm_source: 'chatgpt.com' }),                      // wniosek sprzed 1b: bez strony wejścia
+    z('Celina Zielińska', { odsylacz: 'www.google.pl', strona_wejscia: '/kalkulator/' }),
+    z('Karolina Mróz', { odsylacz: 'google.com', strona_wejscia: '/' }),
+    z('Filip Lis', { odsylacz: 'l.messenger.com', strona_wejscia: '//evil.example/x' }),
+    z('Henryk Sikora', { utm_source: 'Newsletter' }),
+    'update public.ud_user_profiles set prowizja_procent = 15 where id = tt.id_ula();',
+  ].join('\n'));
+}
+const strony = (page) => page.locator('section[data-strony-wejscia]');
+const blokStron = (page, k) => strony(page).locator(`tbody[data-strony-rodzaj="${k}"]`);
+const komorki = (wiersz) => wiersz.locator('> *');
+
+test('według źródła 1b: „Asystent AI" i „Wyszukiwarka" z odsyłacza i z utm_source; podwiersze pod nazwą, „odsyłacz:" tylko przy hoście w „Inne"', async ({ page, request }) => {
+  await sprzedaze(request);
+  await zrodla1b(request);
+  await wczytaj(page, request, '/__test/ssr-statystyki', 'adm');
+  const wszyscy = Number(await sql(request, 'select count(*) from public.ud_clients'));
+
+  await expect(zrodloWiersz(page, 'ai')).toHaveText(['Asystent AI', '3', '1', /^3[\s ]?600 zł$/, '540 zł']);
+  // Jeden podwiersz na asystenta (domena kanoniczna), bez prefiksu; remis 2 : 2 rozstrzyga nazwa.
+  await expect(podwiersze(page, 'ai')).toHaveText(['chatgpt.com', 'perplexity.ai']);
+  await expect(zrodloWiersz(page, 'wyszukiwarka')).toHaveText(['Wyszukiwarka', '2', '0', '0 zł', '0 zł']);
+  await expect(podwiersze(page, 'wyszukiwarka')).toHaveText(['Google']);        // google.pl i google.com pod jedną nazwą
+  await expect(zrodloWiersz(page, 'inne')).toHaveText(['Inne', '2', '0', '0 zł', '0 zł']);
+  await expect(podwiersze(page, 'inne')).toHaveText([/^odsyłacz:\s+l\.messenger\.com$/, /^utm_source:\s+newsletter$/]);
+  await expect(zrodloWiersz(page, 'ads')).toHaveText(['Google Ads', '0', '0', '0 zł', '0 zł']);
+  // Grażyna (Olek, bez stawki) i Bartek (bez kwot) — sprzedaże bez źródła.
+  await expect(zrodloWiersz(page, 'brak')).toHaveText(['Brak danych', String(wszyscy - 7), '2 (1 bez kwot)', /^2[\s ]?400 zł$/, /^0 zł \(1 sprzedaż bez stawki\)$/]);
+  await expect(zrodloWiersz(page, 'razem')).toHaveText(['Razem', String(wszyscy), '3', /^6[\s ]?000 zł$/, '540 zł']);
+  // Typ podwiersza stoi w atrybucie: kampania | utm_source | odsylacz.
+  await expect(page.locator('section[data-zrodla] tr[data-zrodlo-pod="inne"]').first()).toHaveAttribute('data-zrodlo-pod-typ', 'odsylacz');
+  await expect(page.locator('section[data-zrodla] tr[data-zrodlo-pod="ai"]').first()).toHaveAttribute('data-zrodlo-pod-typ', 'odsylacz');
+  // Druga tabela stoi w OSOBNEJ sekcji — w „Według źródła" jest jedna tabela z pięcioma kolumnami.
+  await expect(page.locator('section[data-zrodla] table')).toHaveCount(1);
+  await expect(page.locator('section[data-zrodla] thead th')).toHaveCount(5);
+  await expect(page.locator('section[data-zrodla] [data-zrodla-przypis]')).toContainText('Asystent AI i Wyszukiwarka');
+});
+
+test('strony wejścia: osobna sekcja, „Asystent AI" pierwszy; strona jako odnośnik do portalu, prowizja, „bez strony wejścia"', async ({ page, request }) => {
+  await sprzedaze(request);
+  await zrodla1b(request);
+  await wczytaj(page, request, '/__test/ssr-statystyki', 'adm');
+
+  await expect(strony(page).getByRole('heading', { name: 'Strony wejścia' })).toBeVisible();
+  await expect(strony(page).locator('thead th')).toHaveText(['Strona wejścia', 'Wnioski', 'Sprzedane polisy', 'Prowizja']);
+  // „Inne" nie ma ani jednej poprawnej strony (podrobiona się nie liczy) — bloku nie ma.
+  await expect(strony(page).locator('tbody[data-strony-rodzaj]')).toHaveCount(2);
+  await expect(strony(page).locator('tbody[data-strony-rodzaj]').first()).toHaveAttribute('data-strony-rodzaj', 'ai');
+  await expect(strony(page).locator('tbody[data-strony-rodzaj]').nth(1)).toHaveAttribute('data-strony-rodzaj', 'wyszukiwarka');
+
+  const ai = blokStron(page, 'ai');
+  await expect(komorki(ai.locator('tr[data-strony-razem]'))).toHaveText(['Asystent AI', '3', '1', '540 zł']);
+  await expect(ai.locator('tr[data-strona]')).toHaveCount(1);
+  // Jerzy (Perplexity, sprzedany) i Anna (ChatGPT) weszli na ten sam wpis; Dariusz — wniosek bez strony wejścia.
+  await expect(komorki(ai.locator('tr[data-strona]'))).toHaveText(['/blog/nowotwory-utrata-dochodu-b2b/', '2', '1', '540 zł']);
+  await expect(komorki(ai.locator('tr[data-strona-reszta="brak"]'))).toHaveText(['bez strony wejścia', '1', '0', '0 zł']);
+  await expect(ai.locator('tr[data-strona-reszta="pozostale"]')).toHaveCount(0);
+  const odnosnik = ai.locator('tr[data-strona] a');
+  await expect(odnosnik).toHaveAttribute('href', 'https://utratadochodu.pl/blog/nowotwory-utrata-dochodu-b2b/');
+  await expect(odnosnik).toHaveAttribute('target', '_blank');
+  await expect(odnosnik).toHaveAttribute('rel', 'noopener noreferrer');
+
+  const szukaj = blokStron(page, 'wyszukiwarka');
+  await expect(komorki(szukaj.locator('tr[data-strony-razem]'))).toHaveText(['Wyszukiwarka', '2', '0', '0 zł']);
+  await expect(szukaj.locator('tr[data-strona] th')).toHaveText(['/', '/kalkulator/']);                 // remis 1 : 1 — po ścieżce
+  await expect(szukaj.locator('tr[data-strona] a').first()).toHaveAttribute('href', 'https://utratadochodu.pl/');
+
+  // Podrobiona strona wejścia („//evil.example/x") nie jest ani tekstem, ani odnośnikiem; każdy odnośnik sekcji prowadzi do portalu.
+  expect(await page.content()).not.toContain('evil');
+  for (const href of await strony(page).locator('a').evaluateAll((a) => a.map((x) => x.getAttribute('href')))) {
+    expect(href).toMatch(/^https:\/\/utratadochodu\.pl\/[a-z0-9/_-]*$/);
+  }
+  await expect(strony(page).locator('[data-strony-przypis]')).toContainText('Asystent AI to dolna granica: aplikacje bez odsyłacza są w „Brak danych”, odpowiedzi AI w wynikach Google i Bing — w „Wyszukiwarka”');
+  await expect(strony(page).locator('[data-strony-brak-w-bazie]')).toHaveCount(0);
+  // Lokatory tabeli „Według źródła" nie łapią wierszy tej sekcji (własne atrybuty data-*).
+  await expect(strony(page).locator('[data-zrodlo], [data-zrodlo-pod]')).toHaveCount(0);
+});
+
+test('strony wejścia: więcej niż dziesięć stron → dziesięć najczęstszych i „pozostałe strony (N)"', async ({ page, request }) => {
+  await zrodla1b(request);
+  await sql(request, `insert into public.ud_clients (full_name, source, created_at, form_data)
+    select 'Klient ' || n, 'form', now(), jsonb_build_object('zrodlo', jsonb_build_object('odsylacz', 'chatgpt.com',
+           'strona_wejscia', '/blog/wpis-' || lpad(n::text, 2, '0') || '/', 'platne', false, 'zgoda_marketing', false))
+      from generate_series(1, 12) n`);
+  await wczytaj(page, request, '/__test/ssr-statystyki', 'adm');
+  const ai = blokStron(page, 'ai');
+  await expect(ai.locator('tr[data-strona]')).toHaveCount(10);
+  // Najczęstsza pierwsza (2 wnioski), dalej po jednym — po ścieżce.
+  await expect(ai.locator('tr[data-strona] th').first()).toHaveText('/blog/nowotwory-utrata-dochodu-b2b/');
+  await expect(ai.locator('tr[data-strona] th').nth(1)).toHaveText('/blog/wpis-01/');
+  await expect(ai.locator('tr[data-strona] th').nth(9)).toHaveText('/blog/wpis-09/');
+  await expect(komorki(ai.locator('tr[data-strona-reszta="pozostale"]'))).toHaveText(['pozostałe strony (3)', '3', '0', '0 zł']);
+  await expect(komorki(ai.locator('tr[data-strona-reszta="brak"]'))).toHaveText(['bez strony wejścia', '1', '0', '0 zł']);
+  // Jerzy jest w fixture w etapie „Wygrany" bez danych sprzedaży — stąd jedna sprzedaż bez kwot.
+  await expect(komorki(ai.locator('tr[data-strony-razem]'))).toHaveText(['Asystent AI', '15', '1 (1 bez kwot)', '0 zł']);
+  await expect(komorki(ai.locator('tr[data-strona]').first())).toHaveText(['/blog/nowotwory-utrata-dochodu-b2b/', '2', '1 (1 bez kwot)', '0 zł']);
+});
+
+test('strony wejścia: agent widzi strony tylko swoich klientów; bez wniosków od asystentów blok mówi to wprost', async ({ page, request }) => {
+  await sprzedaze(request);
+  await zrodla1b(request);
+  await wczytaj(page, request, `/__test/ssr-statystyki?agent=${OLEK}`, 'ula');
+  await expect(komorki(blokStron(page, 'ai').locator('tr[data-strony-razem]'))).toHaveText(['Asystent AI', '3', '1', '540 zł']);
+  await expect(blokStron(page, 'wyszukiwarka')).toHaveCount(0);                 // Celina i Karolina są Olka
+  await expect(strony(page)).not.toContainText('/kalkulator/');
+  await expect(strony(page).locator('[data-strony-przypis]')).toContainText('Wnioski Twoich klientów i Twoje sprzedaże.');
+
+  await wczytaj(page, request, '/__test/ssr-statystyki', 'olek');
+  await expect(blokStron(page, 'ai').locator('tr[data-strona], tr[data-strona-reszta]')).toHaveCount(0);
+  await expect(blokStron(page, 'ai').locator('tr[data-strony-pusto]')).toHaveText('Brak wniosków i sprzedaży od asystentów AI w tym okresie.');
+  await expect(blokStron(page, 'wyszukiwarka').locator('tr[data-strona] th')).toHaveText(['/', '/kalkulator/']);
+  await expect(strony(page)).not.toContainText('nowotwory');                   // strona wejścia klientów Uli
+});
+
+test('baza bez migracji etapu 1b (stara funkcja): zdanie w „Stronach wejścia" ORAZ w przypisie głównej tabeli; reszta działa', async ({ page, request }) => {
+  await sprzedaze(request);
+  await zrodla1b(request);
+  await wczytaj(page, request, '/__test/ssr-statystyki?stareZrodla=1', 'adm');
+  await expect(strony(page).locator('[data-strony-brak-w-bazie]')).toHaveText('Podział na strony wejścia pojawi się po aktualizacji bazy.');
+  await expect(strony(page).locator('table')).toHaveCount(0);
+  await expect(page.locator('[data-zrodla-przypis] [data-zrodla-stara-baza]'))
+    .toHaveText('Do aktualizacji bazy źródła rozpoznawane po odsyłaczu są liczone jako „Inne” — lista klientów nazywa je już „Asystent AI” i „Wyszukiwarka”.');
+  // Stara funkcja nie oddaje odsyłacza: asystent tylko z utm_source (Anna, Dariusz), wyszukiwarki nie widać.
+  await expect(zrodloWiersz(page, 'ai')).toHaveText(['Asystent AI', '2', '0', '0 zł', '0 zł']);
+  await expect(zrodloWiersz(page, 'wyszukiwarka')).toHaveText(['Wyszukiwarka', '0', '0', '0 zł', '0 zł']);
+  await expect(zrodloWiersz(page, 'inne').nth(1)).toHaveText('5');              // Jerzy, Celina, Karolina, Filip + Henryk
+  await expect(zrodloWiersz(page, 'razem').nth(2)).toHaveText('3');
+  await expect(stat(page, 'sprzedaze')).toHaveText('3');
 });
 
 test('według źródła: agent tylko swoje (także z cudzym agentem w adresie), administrator — wybrany agent', async ({ page, request }) => {
@@ -247,6 +395,7 @@ test('według źródła: brak funkcji w bazie (panel przed migracją) — komuni
   await wczytaj(page, request, '/__test/ssr-statystyki?brakZrodel=1', 'adm');
   await expect(page.locator('[data-zrodla-blad]')).toHaveText(/nie są jeszcze włączone w bazie — reszta statystyk działa/);
   await expect(page.locator('section[data-zrodla] table')).toHaveCount(0);
+  await expect(page.locator('section[data-strony-wejscia]')).toHaveCount(0);   // bez danych źródeł nie ma też „Stron wejścia"
   await expect(stat(page, 'sprzedaze')).toHaveText('3');
   await expect(page.locator('section[aria-labelledby="st-agenci"]')).toBeVisible();
 });

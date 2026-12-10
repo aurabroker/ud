@@ -461,6 +461,14 @@ await t('Klienci → filtry listy z adresu i z powrotem; nieznane wartości = be
   assert.equal(zapytanieListy({ archiwum: true, zrodlo: null }), '?widok=archiwum');
   assert.equal(zapytanieListy({ archiwum: true, zrodlo: 'brak' }), '?widok=archiwum&zrodlo=brak');
   assert.equal(zapytanieListy(filtryListy(new URLSearchParams('zrodlo=agent'))), '?zrodlo=agent');
+  // Etap 1b (panel v.0.81): dwa nowe rodzaje źródła — w obie strony (adres → filtr → adres).
+  assert.deepEqual(filtryListy(new URLSearchParams('zrodlo=ai')), { archiwum: false, zrodlo: 'ai' });
+  assert.deepEqual(filtryListy(new URLSearchParams('widok=archiwum&zrodlo=wyszukiwarka')), { archiwum: true, zrodlo: 'wyszukiwarka' });
+  assert.equal(zapytanieListy(filtryListy(new URLSearchParams('zrodlo=ai'))), '?zrodlo=ai');
+  assert.equal(zapytanieListy(filtryListy(new URLSearchParams('widok=archiwum&zrodlo=wyszukiwarka'))), '?widok=archiwum&zrodlo=wyszukiwarka');
+  // Stare zakładki działają dalej; nazwa, która nie jest kluczem rodzaju, to brak filtra.
+  for (const k of ['ads', 'agent', 'inne', 'brak']) assert.equal(filtryListy(new URLSearchParams(`zrodlo=${k}`)).zrodlo, k);
+  for (const k of ['szukaj', 'AI', 'asystent', 'Wyszukiwarka', 'perplexity.ai']) assert.equal(filtryListy(new URLSearchParams(`zrodlo=${k}`)).zrodlo, null, k);
 });
 
 await t('Klienci → kolejność: najnowsi u góry, remis — identyfikator malejąco, bez daty na końcu; sąsiedzi z tej samej kolejności', () => {
@@ -475,6 +483,7 @@ await t('Klienci → kolejność: najnowsi u góry, remis — identyfikator male
   assert.deepEqual([...wszystkie].sort(porownajKlientow).map((x) => x.id), ['b', 'e', 'c', 'a', 'd']);
   assert.equal(porownajKlientow(A, A), 0);
   assert.deepEqual(listaWidoku(wszystkie, { archiwum: false, zrodlo: 'ads' }).map((x) => x.id), ['b', 'c']);
+  assert.deepEqual(listaWidoku([...wszystkie, w('f', '2026-11-04T10:00:00+00:00', false, 'ai')], { zrodlo: 'ai' }).map((x) => x.id), ['f']);
   assert.deepEqual(listaWidoku(wszystkie, { archiwum: true }).map((x) => x.id), ['e']);
   assert.deepEqual(wWidoku(wszystkie, true).map((x) => x.id), ['e']);
   // Lista nie zależy od kolejności wejścia.

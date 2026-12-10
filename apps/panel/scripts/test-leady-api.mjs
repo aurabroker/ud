@@ -47,6 +47,7 @@ import {
 } from '../src/lib/server/leady.js';
 import { uruchomKlaster } from './lib/pg-tymczasowy.mjs';
 import { klienciWidoczni, klientWidoczny } from '../src/lib/server/widocznosc.js';
+import { BEZ_UTM_SOURCE, ETYKIETY_ZRODLA, opisZrodla } from '../src/lib/zrodlo.js';
 
 let klaster;
 try {
@@ -554,12 +555,13 @@ try {
     sql(`update public.ud_clients set form_data = '{"zrodlo": {"utm_source": "ads", "utm_medium": "internet", "utm_campaign": "jesien26",
            "platne": true, "zgoda_marketing": true, "gclid": "GCLID-SEKRET-API"}}' where full_name = 'Anna Kowalska'`);
     const a = await statystykiZrodel(sbSql, ADM, new URLSearchParams());
-    assert.deepEqual(a.wiersze.map((w) => w.klucz), ['ads', 'agent', 'inne', 'brak']);
+    assert.deepEqual(a.wiersze.map((w) => w.klucz), ['ads', 'agent', 'ai', 'wyszukiwarka', 'inne', 'brak']);
     assert.equal(a.okres, 'wszystko');
     assert.equal(a.agent, null);
     assert.equal(a.ucieto, 0);
-    assert.ok(a.wiersze[0].wnioski >= 1, 'Anna w „Google Ads"');
-    assert.deepEqual(a.wiersze[0].pod.map((p) => p.etykieta), ['jesien26']);
+    const ads = a.wiersze.find((w) => w.klucz === 'ads');
+    assert.ok(ads.wnioski >= 1, 'Anna w „Google Ads"');
+    assert.deepEqual(ads.pod.map((p) => [p.typ, p.etykieta]), [['kampania', 'jesien26']]);
     assert.ok(!JSON.stringify(a).includes('SEKRET'), 'bez identyfikatora kliknięcia');
     const s = await statystyki(sbSql, ADM, new URLSearchParams());
     assert.equal(a.razem.sprzedaze, s.podsumowanie.sprzedaze);
@@ -576,6 +578,195 @@ try {
     assert.equal(w.okres, 'wszystko');
     await assert.rejects(statystykiZrodel(sbSql, INES, new URLSearchParams()), (e) => e.status === 403);
   });
+  // ── Etap 1b: odsyłacz i strona wejścia ──────────────────────────────────────
+  /** Nowy wniosek z takim `form_data.zrodlo` (dowolny JSON — form-submit kopiuje ciało żądania). Zwraca id klienta. */
+  const wniosekZe = (nazwa, zrodlo, kod = null) => sql(`insert into public.ud_clients (full_name, source, created_at, affiliate_code_used, form_data)
+      values (${literal(nazwa)}::jsonb #>> '{}', 'form', now(), ${kod ? `'${kod}'` : 'null'}, jsonb_build_object('zrodlo', ${literal(zrodlo)}::jsonb))
+      returning id`).split('\n')[0];
+  /** Opis źródła tak, jak liczy go lista klientów: z `form_data->zrodlo` wprost (klienciWKolejnosci). */
+  const opisZListy = (id) => opisZrodla({
+    zrodlo: JSON.parse(sql(`select coalesce((form_data -> 'zrodlo')::text, 'null') from public.ud_clients where id = '${id}'`)),
+    affiliate_code_used: sql(`select coalesce(affiliate_code_used, '') from public.ud_clients where id = '${id}'`) || null,
+  });
+  const wszystko = () => statystykiZrodel(sbSql, ADM, new URLSearchParams());
+
+  await t('statystyki według źródła 1b: odsyłacz daje rodzaj, strona wejścia trafia do „Stron wejścia", Razem dalej = podsumowanie', async () => {
+    const przed = await wszystko();
+    assert.ok(Array.isArray(przed.strony), 'baza z migracją 1b oddaje tablicę `strony`');
+    assert.equal(przed.ucietoStron, 0);
+    wniosekZe('Perplexity Pierwsza', { odsylacz: 'www.perplexity.ai', strona_wejscia: '/blog/nowotwory-utrata-dochodu-b2b/', platne: false, zgoda_marketing: false });
+    wniosekZe('Perplexity Druga', { odsylacz: 'perplexity.ai', strona_wejscia: '/blog/nowotwory-utrata-dochodu-b2b/', platne: false, zgoda_marketing: false });
+    wniosekZe('Chatgpt Sprzed', { utm_source: 'chatgpt.com', platne: false, zgoda_marketing: false });
+    wniosekZe('Google Szukaj', { odsylacz: 'www.google.pl', strona_wejscia: '/kalkulator/', platne: false, zgoda_marketing: false });
+    wniosekZe('Messenger Dalej', { utm_source: 'chatgpt.com', odsylacz: 'l.messenger.com', strona_wejscia: '/blog/x/', platne: false, zgoda_marketing: false });
+    const po = await wszystko();
+    const przyrost = (k) => po.wiersze.find((w) => w.klucz === k).wnioski - przed.wiersze.find((w) => w.klucz === k).wnioski;
+    assert.deepEqual(Object.fromEntries(po.wiersze.map((w) => [w.klucz, przyrost(w.klucz)])),
+      { ads: 0, agent: 0, ai: 3, wyszukiwarka: 1, inne: 1, brak: 0 });
+    const ai = po.wiersze.find((w) => w.klucz === 'ai');
+    assert.deepEqual(ai.pod.map((p) => [p.typ, p.etykieta, p.wnioski]), [['odsylacz', 'perplexity.ai', 2], ['odsylacz', 'chatgpt.com', 1]]);
+    assert.deepEqual(po.wiersze.find((w) => w.klucz === 'wyszukiwarka').pod.map((p) => [p.typ, p.etykieta]), [['odsylacz', 'Google']]);
+    assert.ok(po.wiersze.find((w) => w.klucz === 'inne').pod.some((p) => p.typ === 'odsylacz' && p.etykieta === 'l.messenger.com'));
+
+    assert.equal(po.strony[0].klucz, 'ai', '„Asystent AI" pierwszy');
+    assert.deepEqual(po.strony[0].wiersze.map((w) => [w.typ, w.etykieta, w.adres, w.wnioski]), [
+      ['strona', '/blog/nowotwory-utrata-dochodu-b2b/', 'https://utratadochodu.pl/blog/nowotwory-utrata-dochodu-b2b/', 2],
+      ['brak', 'bez strony wejścia', null, 1],
+    ]);
+    assert.deepEqual(po.strony.find((b) => b.klucz === 'wyszukiwarka').wiersze.map((w) => [w.etykieta, w.wnioski]), [['/kalkulator/', 1]]);
+    assert.deepEqual(po.strony.find((b) => b.klucz === 'inne').wiersze.filter((w) => w.typ === 'strona').map((w) => w.etykieta), ['/blog/x/']);
+    // Strony liczone z tablicy `strony` sumują się do wiersza rodzaju (nic nie ucięto).
+    for (const b of po.strony) {
+      const w = po.wiersze.find((x) => x.klucz === b.klucz);
+      assert.deepEqual([b.razem.wnioski, b.razem.sprzedaze, b.razem.prowizja_suma], [w.wnioski, w.sprzedaze, w.prowizja_suma], b.klucz);
+    }
+    const st = await statystyki(sbSql, ADM, new URLSearchParams());
+    assert.equal(po.razem.sprzedaze, st.podsumowanie.sprzedaze);
+    assert.equal(po.razem.prowizja_suma, Number(st.podsumowanie.prowizja_suma));
+    // Agent nie dostaje stron cudzych klientów (nowe wnioski nie mają leada ani opiekuna).
+    const olek = await statystykiZrodel(sbSql, OLEK, new URLSearchParams());
+    assert.ok(!JSON.stringify(olek).includes('nowotwory'), 'strona wejścia cudzego klienta u agenta');
+  });
+
+  await t('statystyki według źródła 1b: ten sam klient ma ten sam rodzaj na liście i w Statystykach — wartości trudne', async () => {
+    // form-submit zapisze w form_data cokolwiek. Lista klientów czyta `form_data->zrodlo` wprost, Statystyki —
+    // przez SQL. Gdyby któraś strona normalizowała (trim, małe litery), klient miałby dwa różne rodzaje.
+    const TRUDNE = [
+      ['odsyłacz poprawny + strona poprawna', { odsylacz: 'www.perplexity.ai', strona_wejscia: '/blog/x/' }],
+      ['odsyłacz wielkimi literami', { odsylacz: 'WWW.Perplexity.AI', strona_wejscia: '/blog/x/' }],
+      ['odsyłacz: tylko pierwsza litera wielka', { odsylacz: 'Chatgpt.com' }],
+      ['odsyłacz Gemini wielkimi literami', { odsylacz: 'Gemini.Google.com' }],
+      ['odsyłacz wyszukiwarki wielkimi literami', { odsylacz: 'WWW.GOOGLE.COM' }],
+      ['odsyłacz ze spacją z przodu', { odsylacz: ' www.perplexity.ai' }],
+      ['odsyłacz ze spacją z tyłu', { odsylacz: 'www.perplexity.ai ' }],
+      ['odsyłacz z tabulatorem', { odsylacz: 'www.perplexity.ai\t' }],
+      ['odsyłacz z nową linią na końcu', { odsylacz: 'www.perplexity.ai\n' }],
+      ['odsyłacz z nową linią na początku', { odsylacz: '\nwww.perplexity.ai' }],
+      ['odsyłacz 100 znaków (granica)', { odsylacz: `${'a'.repeat(88)}.chatgpt.com` }],
+      ['odsyłacz 101 znaków', { odsylacz: `${'a'.repeat(89)}.chatgpt.com` }],
+      ['odsyłacz: liczba', { odsylacz: 42 }],
+      ['odsyłacz: tablica', { odsylacz: ['chatgpt.com'] }],
+      ['odsyłacz: obiekt', { odsylacz: { host: 'chatgpt.com' } }],
+      ['odsyłacz: null', { odsylacz: null }],
+      ['odsyłacz: pusty napis', { odsylacz: '' }],
+      ['odsyłacz: pełny adres', { odsylacz: 'https://www.perplexity.ai/search?q=x' }],
+      ['odsyłacz z kropką końcową', { odsylacz: 'chatgpt.com.' }],
+      ['odsyłacz: same kropki', { odsylacz: '..' }],
+      ['odsyłacz wyszukiwarki', { odsylacz: 'www.bing.com', strona_wejscia: '/' }],
+      ['odsyłacz zwykłej strony', { odsylacz: 'www.onet.pl', strona_wejscia: '/kalkulator/' }],
+      ['utm asystenta + odsyłacz spoza asystentów', { utm_source: 'chatgpt.com', odsylacz: 'l.messenger.com' }],
+      ['utm asystenta + ten sam odsyłacz wielkimi literami (niepoprawny)', { utm_source: 'chatgpt.com', odsylacz: 'L.Messenger.com' }],
+      ['utm asystenta + odsyłacz ze spacją (niepoprawny)', { utm_source: 'chatgpt.com', odsylacz: 'www.google.com ' }],
+      ['utm asystenta + odsyłacz wyszukiwarki', { utm_source: 'chatgpt.com', odsylacz: 'www.google.com' }],
+      ['utm_source asystenta wielkimi literami i ze spacjami', { utm_source: '  ChatGPT.com ' }],
+      ['utm_source asystenta z tabulatorami', { utm_source: '\tperplexity\t' }],
+      ['utm_source inny + odsyłacz asystenta', { utm_source: 'Newsletter', odsylacz: 'chatgpt.com' }],
+      // SQL przycina utm_source do 100 znaków — panel robi z surową wartością to samo, zanim szuka asystenta.
+      ['utm_source 103 znaki, pierwsze 100 kończy się domeną asystenta', { utm_source: `${'a'.repeat(88)}.chatgpt.comzzz` }],
+      ['utm_source 101 znaków: po przycięciu domena asystenta jest ucięta', { utm_source: `${'b'.repeat(89)}.chatgpt.com`, utm_campaign: 'x' }],
+      ['strona wielkimi literami', { odsylacz: 'www.google.com', strona_wejscia: '/Blog/X/' }],
+      ['strona ze spacją z przodu', { odsylacz: 'www.google.com', strona_wejscia: ' /blog/x/' }],
+      ['strona ze spacją z tyłu', { odsylacz: 'www.google.com', strona_wejscia: '/blog/x/ ' }],
+      ['strona z tabulatorem', { odsylacz: 'www.google.com', strona_wejscia: '/blog/x/\t' }],
+      ['strona z nową linią', { odsylacz: 'www.google.com', strona_wejscia: '/blog/x/\n' }],
+      ['strona 151 znaków (granica)', { odsylacz: 'www.google.com', strona_wejscia: `/${'a'.repeat(150)}` }],
+      ['strona 152 znaki', { odsylacz: 'www.google.com', strona_wejscia: `/${'a'.repeat(151)}` }],
+      ['strona: liczba', { odsylacz: 'www.google.com', strona_wejscia: 42 }],
+      ['strona: tablica', { odsylacz: 'www.google.com', strona_wejscia: ['/blog/x/'] }],
+      ['strona: //evil', { odsylacz: 'www.google.com', strona_wejscia: '//evil' }],
+      ['strona: // w środku', { odsylacz: 'www.google.com', strona_wejscia: '/a//b/' }],
+      ['strona: zapytanie', { odsylacz: 'www.google.com', strona_wejscia: '/a?b=1' }],
+      ['strona bez odsyłacza', { utm_campaign: 'x', strona_wejscia: '/blog/x/' }],
+      ['reklama z odsyłaczem i stroną', { platne: true, odsylacz: 'www.google.com', strona_wejscia: '/' }],
+      ['zrodlo: tablica zamiast obiektu', ['www.perplexity.ai']],
+      ['zrodlo: napis zamiast obiektu', 'www.perplexity.ai'],
+    ];
+    let sprawdzonych = 0;
+    const rodzaje = new Set();
+    for (const [nazwa, zrodlo] of TRUDNE) {
+      const pelne = zrodlo && typeof zrodlo === 'object' && !Array.isArray(zrodlo) ? { platne: false, zgoda_marketing: false, ...zrodlo } : zrodlo;
+      const przed = await wszystko();
+      const id = wniosekZe(`Trudna: ${nazwa}`, pelne);
+      const po = await wszystko();
+      const opis = opisZListy(id);
+      rodzaje.add(opis.klucz);
+
+      // Wiersz Statystyk, w którym przybył ten wniosek = rodzaj z listy klientów.
+      const zmienione = po.wiersze.filter((w) => w.wnioski !== przed.wiersze.find((x) => x.klucz === w.klucz).wnioski);
+      assert.deepEqual(zmienione.map((w) => w.klucz), [opis.klucz], `${nazwa}: lista mówi „${opis.etykieta}"`);
+      const wiersz = zmienione[0];
+      const stary = przed.wiersze.find((x) => x.klucz === wiersz.klucz);
+      assert.equal(wiersz.wnioski, stary.wnioski + 1, nazwa);
+
+      // Podwiersz, w którym przybył = to, co stoi po dwukropku w etykiecie z listy.
+      const przybylo = wiersz.pod.filter((p) => p.wnioski !== (stary.pod.find((x) => x.typ === p.typ && x.klucz === p.klucz)?.wnioski ?? 0));
+      if (['ai', 'wyszukiwarka', 'inne'].includes(opis.klucz)) {
+        assert.equal(przybylo.length, 1, `${nazwa}: jeden podwiersz`);
+        const oczekiwana = przybylo[0].etykieta === BEZ_UTM_SOURCE && przybylo[0].klucz === ''
+          ? ETYKIETY_ZRODLA[opis.klucz] : `${ETYKIETY_ZRODLA[opis.klucz]}: ${przybylo[0].etykieta}`;
+        // utm_source w Statystykach jest małymi literami (jedna grupa na „FaceBook" i „facebook"), na liście — jak wpisano.
+        // (Bardzo długą wartość lista skraca do 40 znaków z „…", podwiersz Statystyk do 60 — wtedy porównujemy wspólny początek.)
+        const bezWielokropka = (t) => t.toLowerCase().replace(/…$/, '');
+        const [a, b] = [bezWielokropka(opis.etykieta), bezWielokropka(oczekiwana)];
+        assert.ok(opis.etykieta.endsWith('…') ? b.startsWith(a) : a === b, `${nazwa}: „${opis.etykieta}" a „${oczekiwana}"`);
+      } else {
+        assert.equal(przybylo.length, opis.klucz === 'ads' ? 1 : 0, nazwa);
+      }
+
+      // Strona wejścia: wiersz bloku, w którym przybył wniosek = `wejscie` z opisu (albo „bez strony wejścia").
+      const blokPo = po.strony.find((b) => b.klucz === opis.klucz);
+      const blokPrzed = przed.strony.find((b) => b.klucz === opis.klucz);
+      if (opis.wejscie !== null && opis.klucz !== 'brak') assert.ok(blokPo, `${nazwa}: blok stron rodzaju „${opis.klucz}"`);
+      if (blokPo) {
+        // Blok bez żadnej strony nie jest pokazywany: wszystkie wcześniejsze wnioski rodzaju były wtedy „bez strony wejścia".
+        const ile = (w) => (blokPrzed ? blokPrzed.wiersze.find((x) => x.typ === w.typ && x.sciezka === w.sciezka)?.wnioski ?? 0
+          : w.typ === 'brak' ? stary.wnioski : 0);
+        const gdzie = blokPo.wiersze.filter((w) => w.wnioski !== ile(w));
+        assert.deepEqual(gdzie.map((w) => [w.typ, w.sciezka]), [opis.wejscie === null ? ['brak', null] : ['strona', opis.wejscie]], nazwa);
+        assert.equal(blokPo.razem.wnioski, wiersz.wnioski, `${nazwa}: strony sumują się do wiersza rodzaju`);
+      }
+      sprawdzonych += 1;
+    }
+    assert.equal(sprawdzonych, TRUDNE.length);
+    // Tabela dotyka każdego rodzaju poza linkiem agenta (ten nie zależy od odsyłacza).
+    assert.deepEqual([...rodzaje].sort(), ['ads', 'ai', 'brak', 'inne', 'wyszukiwarka']);
+  });
+
+  await t('statystyki według źródła 1b: baza bez migracji (stara funkcja) → strony: null, bez wyjątku; źródła z odsyłacza liczone jako „Inne"', async () => {
+    // Stara funkcja nie zna `odsylacz` ani tablicy `strony`: prawdziwa odpowiedź bez tych kluczy.
+    const stara = { rpc: async (n, a) => {
+      const r = await sbSql.rpc(n, a);
+      if (!r.data || n !== 'ud_leady_statystyki_zrodla') return r;
+      const { strony: _s, stron_wszystkich: _n, ...reszta } = r.data;
+      return { data: { ...reszta, grupy: reszta.grupy.map(({ odsylacz: _o, ...g }) => g) }, error: null };
+    } };
+    const nowa = await wszystko();
+    const st = await statystykiZrodel(stara, ADM, new URLSearchParams());
+    assert.equal(st.strony, null);
+    assert.equal(st.ucietoStron, 0);
+    assert.deepEqual(st.razem, nowa.razem, 'sumy nie zależą od wersji funkcji');
+    const ile = (w, k) => w.wiersze.find((x) => x.klucz === k).wnioski;
+    assert.equal(ile(st, 'wyszukiwarka'), 0, 'bez odsyłacza w grupach wyszukiwarki nie da się rozpoznać');
+    assert.ok(ile(nowa, 'wyszukiwarka') > 0);
+    assert.equal(ile(st, 'inne'), ile(nowa, 'inne') + ile(nowa, 'wyszukiwarka') + (ile(nowa, 'ai') - ile(st, 'ai')));
+    assert.ok(ile(st, 'ai') > 0, 'utm_source=chatgpt.com działa także na starej funkcji');
+  });
+
+  await t('statystyki według źródła 1b: `strony` ponad limit bazy → ucietoStron; śmieci zamiast tablicy → jak stara baza', async () => {
+    const z = (strony, stron_wszystkich) => ({ rpc: async () => ({ data: { rola: 'admin', agent: null, grupy: [], grup_wszystkich: 0, strony, stron_wszystkich }, error: null }) });
+    const wiersz = { platne: false, utm_source: 'chatgpt.com', utm_medium: null, link_agenta: false, ma_zrodlo: true, odsylacz: null,
+      strona_wejscia: '/blog/a/', wnioski: 1, sprzedaze: 0, z_danymi: 0, skladka_roczna_suma: 0, prowizja_suma: 0, bez_stawki: 0 };
+    const uciete = await statystykiZrodel(z([wiersz], 523), ADM, new URLSearchParams());
+    assert.equal(uciete.ucietoStron, 522);
+    assert.equal(uciete.strony[0].wiersze[0].etykieta, '/blog/a/');
+    for (const smiec of [null, undefined, 'tak', { 0: wiersz }, 7]) {
+      const s = await statystykiZrodel(z(smiec, 5), ADM, new URLSearchParams());
+      assert.equal(s.strony, null, JSON.stringify(smiec));
+      assert.equal(s.ucietoStron, 0);
+    }
+    assert.equal((await statystykiZrodel(z([], 'abc'), ADM, new URLSearchParams())).ucietoStron, 0);
+  });
+
   await t('statystyki według źródła: brak funkcji w bazie → 503 z wyjaśnieniem; inny błąd → 502', async () => {
     const bez = { rpc: async () => ({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.ud_leady_statystyki_zrodla' } }) };
     await assert.rejects(statystykiZrodel(bez, ADM, new URLSearchParams()),

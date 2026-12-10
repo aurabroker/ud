@@ -298,3 +298,43 @@ test('390 px: strona nie przewija się w poziomie, „⋯" widać, menu z klawia
   await expect(menu(page)).toBeVisible();
   await wewnatrz();
 });
+
+test('390 px, etap 1b: sześć plakietek filtra źródła i długie etykiety odznak nie przewijają strony w poziomie; odznaki mają własne kolory', async ({ page, request }) => {
+  const z = (nazwa, zrodlo) => `update public.ud_clients set form_data = '${JSON.stringify({ zrodlo: { platne: false, zgoda_marketing: false, ...zrodlo } })}'
+     where full_name = '${nazwa}';`;
+  await sql(request, [
+    z('Karolina Mróz', { odsylacz: 'copilot.microsoft.com', strona_wejscia: '/blog/nowotwory-utrata-dochodu-b2b/' }),   // najdłuższa etykieta asystenta
+    z('Jerzy Duda', { odsylacz: 'com.google.android.googlequicksearchbox', strona_wejscia: '/' }),
+    z('Irena Kubiak', { odsylacz: `${'a'.repeat(96)}.com` }),                                                          // host 100 znaków → etykieta skrócona
+  ].join('\n'));
+  await page.setViewportSize({ width: 390, height: 700 });
+  await otworzKlientow(page);
+  const szer = await page.evaluate(() => window.innerWidth);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(szer);
+
+  // Plakietki filtra zawijają się w oknie — każda w całości widoczna w poziomie.
+  await expect(page.locator('[data-zrodlo-filtr]')).toHaveCount(7);
+  for (const b of await page.locator('[data-zrodlo-filtr]').evaluateAll((el) => el.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right]))) {
+    expect(b[0]).toBeGreaterThanOrEqual(0);
+    expect(b[1]).toBeLessThanOrEqual(szer);
+  }
+  const odznaka = (nazwa) => wiersz(page, nazwa).locator('td[data-zrodlo] .badge');
+  await expect(odznaka('Karolina Mróz')).toHaveText('Asystent AI: copilot.microsoft.com');
+  await expect(odznaka('Jerzy Duda')).toHaveText('Wyszukiwarka: Google (aplikacja)');
+  expect((await odznaka('Irena Kubiak').innerText()).length).toBeLessThanOrEqual('Inne: '.length + 40);
+  // Kolory z app.css (KLASY_ZRODLA): fiolet — asystent, morski — wyszukiwarka; inne niż szary „Brak danych".
+  const kolory = (l) => l.evaluate((e) => { const s = getComputedStyle(e); return [s.backgroundColor, s.color]; });
+  expect(await kolory(odznaka('Karolina Mróz'))).toEqual(['rgb(237, 233, 254)', 'rgb(91, 33, 182)']);
+  expect(await kolory(odznaka('Jerzy Duda'))).toEqual(['rgb(204, 251, 241)', 'rgb(17, 94, 89)']);
+  expect(await kolory(odznaka('Anna Kowalska'))).toEqual(['rgb(226, 232, 240)', 'rgb(71, 85, 105)']);
+
+  // Szukanie obejmuje etykietę rodzaju, ale nie stronę wejścia ani surowy odsyłacz (lista ich nie dostaje).
+  const szukaj = page.getByPlaceholder('Szukaj: nazwisko, email, telefon, akcja…');
+  await szukaj.fill('copilot');
+  await expect(page.locator('tbody tr .nazwa-klienta')).toHaveText(['Karolina Mróz']);
+  await szukaj.fill('nowotwory');
+  await expect(page.locator('tbody tr')).toHaveCount(0);
+  await szukaj.fill('googlequicksearchbox');
+  await expect(page.locator('tbody tr')).toHaveCount(0);
+});
+

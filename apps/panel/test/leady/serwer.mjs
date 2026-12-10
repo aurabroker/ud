@@ -17,13 +17,16 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
-import { uruchomKlaster, wczytaj } from '../../scripts/lib/pg-tymczasowy.mjs';
+import { uruchomKlaster, wczytaj, migracja } from '../../scripts/lib/pg-tymczasowy.mjs';
 import {
   BladApi, adresPliku, dodajPolise, notatka, odczytajPoliseNowa, odczytajWgranaPolise, odpowiedzKolumny, odpowiedzLicznikow,
   odpowiedzSzczegolow, odpowiedzWariantow, polisy, przetworz, statystyki, statystykiZrodel, synchronizuj, uzupelnijZPolisy, wczytajTablice,
   wgrajPolise, zmien, zwin,
 } from '../../src/lib/server/leady.js';
 import { liczNiedokonczone } from '../../src/lib/server/niedokonczone.js';
+import { kliknieciaWejscia } from '../../src/lib/server/klikniecia.js';
+import { klikniecia, odTygodnia, dzisWPolsce, MIEJSC } from '../../src/lib/klikniecia.js';
+import { lejek } from '../../src/lib/lejek.js';
 import { kartaKlienta, listaKlientow } from '../../src/lib/server/klienci.js';
 import { filtryListy } from '../../src/lib/klienci/lista.js';
 
@@ -44,9 +47,17 @@ export async function startuj() {
     if (r.status !== 0) throw new Error(r.stderr);
     return r.stdout.trim();
   };
+  // Kliknięcia /kup-online (strona Niedokończone): prawdziwe migracje, w kolejności wdrożenia.
+  // Klaster testowy (pg-tymczasowy.mjs) ich nie ładuje — test-klikniecia-sql.mjs sprawdza stany przed i po.
+  for (const m of ['supabase/migrations/20261111101126_klikniecia.sql', 'supabase/migrations/20261111130054_klikniecia_tydzien.sql',
+    'supabase/migrations/20261111130946_klikniecia_tabela.sql', 'supabase/migrations/20261120100000_klikniecia_zrodlo_reklamy.sql',
+    migracja('klikniecia_wejscie_odsylacz')]) {
+    sql(`begin; ${wczytaj(m)} commit;`);
+  }
   const reset = () => {
     sql(`truncate public.ud_leady_widok_uzytkownika, public.ud_leady_notatki, public.ud_leady_historia, public.ud_leady,
-                  public.ud_offers, public.ud_wnioski_szkice, public.ud_clients, public.ud_user_profiles restart identity cascade;
+                  public.ud_offers, public.ud_wnioski_szkice, public.ud_clients, public.ud_user_profiles,
+                  public.ud_klikniecia restart identity cascade;
          delete from public.ud_leady_etap where pipeline_id in (select id from public.ud_leady_pipeline where klucz <> 'sprzedaz');
          delete from public.ud_leady_pipeline where klucz <> 'sprzedaz';
          update public.ud_leady_etap set aktywny = (klucz <> 'kontakt');`);
@@ -159,10 +170,19 @@ export async function startuj() {
 
   // „Według źródła" jak w load strony statystyk: osobno, błąd tylko w tej sekcji.
   // ?brakZrodel=1 — udaje panel wdrożony przed migracją (rpc bez funkcji w bazie).
+  // ?stareZrodla=1 — udaje bazę bez migracji etapu 1b: prawdziwa odpowiedź funkcji,
+  //   ale bez tego, czego stara wersja nie oddaje (`odsylacz` w grupach, tablica
+  //   `strony`, `stron_wszystkich`).
+  const stareZrodla = { rpc: async (n, a) => {
+    const r = await sb.rpc(n, a);
+    if (!r.data || n !== 'ud_leady_statystyki_zrodla') return r;
+    const { strony: _strony, stron_wszystkich: _ile, ...reszta } = r.data;
+    return { data: { ...reszta, grupy: (reszta.grupy ?? []).map(({ odsylacz: _odsylacz, ...g }) => g) }, error: null };
+  } };
   const zrodlaStatystyk = async (uzytkownik, parametry) => {
     const transport = parametry.get('brakZrodel') === '1'
       ? { rpc: async (n) => ({ data: null, error: { code: 'PGRST202', message: `Could not find the function public.${n}` } }) }
-      : sb;
+      : parametry.get('stareZrodla') === '1' ? stareZrodla : sb;
     try {
       return { zr: await statystykiZrodel(transport, uzytkownik, parametry), zrBlad: '' };
     } catch (e) {
@@ -383,6 +403,39 @@ export async function startuj() {
             });
             return odpowiedz(res, wynik.status, wynik.body);
           }
+          if (sciezka === '/__test/ssr-niedokonczone') {
+            // Strona /panel/niedokonczone z danymi z tych samych zapytań i funkcji co jej load
+            // (+page.server.js; niedokonczone.spec.js sprawdza w źródle, że load woła to samo).
+            // ?brakWejsc=1 — baza bez funkcji ud_klikniecia_wejscia (panel przed migracją 1b);
+            // ?bladWejsc=1 — inny błąd tej jednej funkcji. Pozostałe zapytania idą normalnie.
+            const { render } = await serwer.ssrLoadModule('svelte/server');
+            const Strona = (await serwer.ssrLoadModule('/src/routes/panel/niedokonczone/+page.svelte')).default;
+            const awariaWejsc = url.searchParams.get('brakWejsc') === '1'
+              ? { code: 'PGRST202', message: 'Could not find the function public.ud_klikniecia_wejscia(p_ile, p_od) in the schema cache' }
+              : url.searchParams.get('bladWejsc') === '1' ? { code: '57014', message: 'canceling statement due to statement timeout' } : null;
+            const sbStrony = {
+              from: (t) => sbOferty.from(t),
+              rpc: (n, a) => (awariaWejsc && n === 'ud_klikniecia_wejscia' ? Promise.resolve({ data: null, error: awariaWejsc }) : sb.rpc(n, a)),
+            };
+            const dzis = dzisWPolsce();
+            const [szkice, widok, klik, wejscia] = await Promise.all([
+              sbStrony.from('ud_wnioski_szkice')
+                .select('id, created_at, updated_at, ostatni_krok, imie, email, phone, przypomnienie_wyslane_at')
+                .eq('zgoda_kontakt', true).is('ukonczony_at', null).is('obsluzony_at', null)
+                .order('updated_at', { ascending: false }).limit(200),
+              sbStrony.from('ud_lejek_wniosku').select('tydzien, ostatni_krok, szkicow').order('tydzien', { ascending: false }).limit(120),
+              sbStrony.rpc('ud_klikniecia_tabela', { p_od: odTygodnia(dzis), p_miejsc: MIEJSC }),
+              kliknieciaWejscia(sbStrony, dzis),
+            ]);
+            const dane = {
+              szkice: szkice.data || [], lejek: lejek(widok.data || []),
+              klik: klikniecia(klik.data || []), klikError: klik.error?.message || '', wejscia,
+              zgodaZatwierdzona: true, loadError: szkice.error?.message || widok.error?.message || '',
+            };
+            const { body } = render(Strona, { props: { data: dane, form: null } });
+            res.setHeader('content-type', 'text/html; charset=utf-8');
+            return res.end(`<!doctype html><meta charset="utf-8"><body>${body}</body>`);
+          }
           if (sciezka === '/__test/ssr-uklad') {
             // Układ panelu (menu z zakładką „Niedokończone") z licznikiem z tej samej funkcji co jego load.
             const { render } = await serwer.ssrLoadModule('svelte/server');
@@ -529,6 +582,7 @@ export async function startuj() {
       $lib: join(panel, 'src/lib'),
       '$app/stores': join(panel, 'test/leady/app-zaslepka.js'),
       '$app/navigation': join(panel, 'test/leady/app-zaslepka.js'),
+      '$app/forms': join(panel, 'test/leady/app-zaslepka.js'),
     } },
     plugins: [svelte({ configFile: false }), wtyczka],
     server: { host: '127.0.0.1', port: 0, strictPort: false, fs: { allow: [resolve(panel, '../..')] } },

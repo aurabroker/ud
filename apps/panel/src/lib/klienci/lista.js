@@ -8,7 +8,8 @@
  * Wiersz: { id, created_at, archiwum: boolean, zrodlo: { klucz } } — oba
  * miejsca budują go tą samą funkcją serwera (klienciWKolejnosci).
  *
- * Filtry żyją w adresie (?widok=archiwum, ?zrodlo=ads|agent|inne|brak), żeby
+ * Filtry żyją w adresie (?widok=archiwum, ?zrodlo=<klucz z KLUCZE_ZRODLA>:
+ * ads|agent|ai|wyszukiwarka|inne|brak — dwa środkowe od panelu v.0.81), żeby
  * dało się je zapisać w zakładce, sprawdzić w SSR i przenieść z listy na kartę
  * i z powrotem. Szukanie z pola „Szukaj" jest stanem strony i strzałek nie
  * dotyczy.

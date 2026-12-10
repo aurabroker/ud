@@ -16,7 +16,10 @@
  * Etap 1b (migracja …_klikniecia_wejscie_odsylacz.sql): trzeci stan — kolumny
  * `wejscie`, `odsylacz`, `utm_source` z CHECK-ami sprawdzonymi na prawdziwym
  * Postgresie (test portalu czyta je tylko jako tekst) i funkcja
- * `ud_klikniecia_wejscia` do drugiej tabeli na stronie.
+ * `ud_klikniecia_wejscia` do drugiej tabeli na stronie. Panel woła ją przez
+ * `kliknieciaWejscia` (src/lib/server/klikniecia.js) — tu na atrapie RPC, która
+ * jak PostgREST dopasowuje argumenty po NAZWACH (literówka w `p_od` / `p_ile`
+ * dałaby PGRST202, czyli „funkcji nie ma w bazie" — na stałe i po cichu).
  *
  * Wymaga binariów Postgresa (lib/pg-tymczasowy.mjs) — bez nich kończy się
  * błędem, nie zielonym wynikiem.
@@ -25,7 +28,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { uruchomKlaster, wczytaj, migracja } from './lib/pg-tymczasowy.mjs';
-import { klikniecia, odTygodnia, dzisWPolsce, MIEJSC, POZOSTALE } from '../src/lib/klikniecia.js';
+import { klikniecia, odTygodnia, dzisWPolsce, MIEJSC, POZOSTALE, STRONA_NIEZNANA, WEJSC } from '../src/lib/klikniecia.js';
+import { kliknieciaWejscia } from '../src/lib/server/klikniecia.js';
 
 const PRZED = [
   'supabase/migrations/20261111101126_klikniecia.sql',
@@ -61,6 +65,31 @@ const przyjmie = (kolumna, wartosc) => klaster.psql(
   `begin; insert into public.ud_klikniecia (cel, zrodlo, ${kolumna}) values ('leadenhall', 'check', ${
     wartosc === null ? 'null' : `'${wartosc.replace(/'/g, "''")}'`}); rollback;`).status === 0;
 const suma = (wiersze) => wiersze.reduce((s, w) => s + w.klikniec, 0);
+
+// Transport jak PostgREST: funkcja musi istnieć, a KAŻDY podany argument musi być
+// nazwą z jej sygnatury — inaczej PGRST202. Sygnatura czytana z pg_proc za każdym
+// razem (funkcja pojawia się w trakcie testu).
+const sbSql = {
+  /** @type {Array<[string, any]>} */
+  wywolania: [],
+  async rpc(nazwa, argumenty = {}) {
+    this.wywolania.push([nazwa, argumenty]);
+    const opis = sql(`select coalesce((select json_agg(json_build_object('n', n, 't', format_type(t, null)) order by o)
+                         from unnest((p.proargnames)[1:p.pronargs], p.proargtypes::oid[]) with ordinality as x(n, t, o))::text, '')
+                        from pg_proc p where p.proname = '${nazwa}' and p.pronamespace = 'public'::regnamespace`);
+    const sygnatura = opis ? JSON.parse(opis) : null;
+    if (!sygnatura || Object.keys(argumenty).some((k) => !sygnatura.some((a) => a.n === k))) {
+      return { data: null, error: { code: 'PGRST202', message: `Could not find the function public.${nazwa}(${Object.keys(argumenty).join(', ')}) in the schema cache` } };
+    }
+    const lista = Object.entries(argumenty).map(([k, v]) => {
+      const typ = sygnatura.find((a) => a.n === k).t;
+      return v === null || v === undefined ? `${k} => null::${typ}` : `${k} => '${String(v).replace(/'/g, "''")}'::${typ}`;
+    }).join(', ');
+    const r = klaster.psql(`select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) from public.${nazwa}(${lista}) t`);
+    if (r.status !== 0) return { data: null, error: { code: 'XX000', message: r.stderr } };
+    return { data: JSON.parse(r.stdout.trim()), error: null };
+  },
+};
 
 let ok = 0;
 const bledy = [];
@@ -152,6 +181,16 @@ try {
                        and column_name in ('wejscie', 'odsylacz', 'utm_source')`), '0');
   });
 
+  await test('panel przed migracją 1b: kliknieciaWejscia → „brak w bazie" (zdanie do sekcji), pierwsza tabela bez zmian', async () => {
+    const wynik = await kliknieciaWejscia(sbSql, dzisWPolsce());
+    assert.equal(wynik.stan, 'brak-w-bazie');
+    assert.equal(wynik.wejscia, null);
+    assert.match(wynik.komunikat, /pojawi się po aktualizacji bazy/);
+    // Pierwsza tabela (tydzień × miejsce) nie zależy od nowej funkcji.
+    assert.deepEqual(klikniecia(tabela()), klikniecia(przedMigracja));
+    assert.ok(klikniecia(tabela()).wszystkie > 0);
+  });
+
   sql(`begin; ${MIGRACJA_WEJSCIA} commit;`);
   // Drugi raz: migracja jest idempotentna (supabase db push może ją powtórzyć).
   sql(`begin; ${MIGRACJA_WEJSCIA} commit;`);
@@ -237,6 +276,43 @@ try {
     assert.equal(w.filter((x) => x.wejscie === '__pozostale').length, 0);
     assert.ok(w.every((x) => x.grup_wszystkich === 5), JSON.stringify(w.map((x) => x.grup_wszystkich)));
     assert.equal(suma(w), klikniecia(tabela()).wszystkie, 'obie tabele na stronie muszą mieć tę samą sumę');
+  });
+
+  await test('panel na prawdziwej funkcji: kliknieciaWejscia woła ją po nazwach argumentów; rodzaje z reguły panelu, suma = pierwsza tabela', async () => {
+    sbSql.wywolania.length = 0;
+    const wynik = await kliknieciaWejscia(sbSql, dzisWPolsce());
+    assert.equal(wynik.stan, 'ok', wynik.komunikat);
+    assert.deepEqual(sbSql.wywolania, [['ud_klikniecia_wejscia', { p_od: odTygodnia(dzisWPolsce()), p_ile: WEJSC }]]);
+    // Atrapa naprawdę odrzuca literówkę w nazwie argumentu (inaczej ten test niczego by nie pilnował).
+    assert.equal((await sbSql.rpc('ud_klikniecia_wejscia', { p_od: odTygodnia(dzisWPolsce()), p_limit: 5 })).error?.code, 'PGRST202');
+    assert.equal((await sbSql.rpc('ud_klikniecia_wejscia', { od: odTygodnia(dzisWPolsce()) })).error?.code, 'PGRST202');
+
+    const w = wynik.wejscia;
+    const zReklamyBezStrony = Number(sql(`select count(*) from public.ud_klikniecia where platne and wejscie is null and odsylacz is null and utm_source is null`));
+    const bezDanych = Number(sql(`select count(*) from public.ud_klikniecia where platne is not true and wejscie is null and odsylacz is null and utm_source is null`));
+    // „ChatGPT.com" i „chatgpt.com" to jedna grupa już w bazie; reszta — rodzaj z rodzajZrodla.
+    assert.deepEqual(w.wiersze.map((x) => [x.strona, x.etykieta, x.odsylacz, x.klikniec]), [
+      [STRONA_NIEZNANA, 'Google Ads', null, zReklamyBezStrony],
+      ['/blog/a/', 'Asystent AI: chatgpt.com', null, 3],
+      ['/blog/b/', 'Asystent AI: perplexity.ai', 'www.perplexity.ai', 2],
+      ['/', 'Google Ads', 'www.google.com', 1],
+      [STRONA_NIEZNANA, 'Wyszukiwarka: Bing', 'www.bing.com', 1],
+    ]);
+    assert.ok(zReklamyBezStrony > 3, 'dane testu: grupa „z reklamy bez strony" ma być największa');
+    assert.deepEqual(w.wiersze.map((x) => x.adres), [null, 'https://utratadochodu.pl/blog/a/', 'https://utratadochodu.pl/blog/b/', 'https://utratadochodu.pl/', null]);
+    assert.deepEqual([w.pozostale, w.brak, w.grupWszystkich], [0, bezDanych, 5]);
+    assert.equal(w.razem, klikniecia(tabela()).wszystkie, 'Σ drugiej tabeli = „Razem" pierwszej');
+  });
+
+  await test('panel na prawdziwej funkcji: zalew różnych wejść → 20 wierszy i „pozostałe"; suma dalej = pierwsza tabela', async () => {
+    sql(`insert into public.ud_klikniecia (czas, cel, zrodlo, platne, wejscie)
+         select now(), 'leadenhall', 'zalew2', false, '/zalew/' || n || '/' from generate_series(1, 40) n`);
+    const w = (await kliknieciaWejscia(sbSql, dzisWPolsce())).wejscia;
+    assert.equal(w.wiersze.length, WEJSC);
+    assert.equal(w.pozostale, 40 + 5 - WEJSC);
+    assert.equal(w.grupWszystkich, 45);
+    assert.equal(w.razem, klikniecia(tabela()).wszystkie);
+    sql(`delete from public.ud_klikniecia where zrodlo = 'zalew2'`);
   });
 
   await test('ud_klikniecia_wejscia: ponad limit → jeden wiersz „__pozostale"; wiersze specjalne poza limitem', () => {
