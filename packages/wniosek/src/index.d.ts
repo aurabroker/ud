@@ -82,6 +82,10 @@ export interface ZrodloWizyty {
   utm_content?: string;
   gad_source?: string;
   gad_campaignid?: string;
+  /** Sam host strony, z której klient przyszedł („www.perplexity.ai") — nigdy pełny adres. */
+  odsylacz?: string;
+  /** Ścieżka pierwszej strony wizyty („/blog/<wpis>/"). */
+  strona_wejscia?: string;
   /** W adresie był poprawny gclid, gbraid, wbraid albo gad_source. */
   platne: boolean;
   zgoda_marketing: boolean;
@@ -98,5 +102,28 @@ export const PARAMETRY_PLATNE: readonly ('gclid' | 'gbraid' | 'wbraid' | 'gad_so
 export function wartoscZrodlaPoprawna(klucz: string, wartosc: unknown): boolean;
 /** Poprawne parametry z białej listy jako pary [klucz, wartość], pierwsze wystąpienie. Nie rzuca. */
 export function parametryZrodla(search: unknown): [ParametrZrodla, string][];
-/** `{ zrodlo }` do wniosku albo `{}` bez parametrów. Nie rzuca. */
-export function zrodloZAdresu(search: unknown, zgodaMarketing: unknown): { zrodlo?: ZrodloWizyty };
+/** Parametr wizyty niesiony w adresie obok kampanii: domena odsyłacza i strona wejścia. */
+export type ParametrWizyty = 'odsylacz' | 'wejscie';
+/**
+ * Kontekst strony: `sciezka` = location.pathname, `odsylacz` = pełny
+ * document.referrer (poza pakiet wychodzi tylko host), `host` =
+ * location.hostname, `bezWejscia` = prefiksy ścieżek, na których strona
+ * wejścia nie powstaje (podaje je tylko skrypt strony).
+ */
+export interface KontekstWizyty {
+  sciezka?: unknown;
+  odsylacz?: unknown;
+  host?: unknown;
+  bezWejscia?: unknown;
+}
+export const PARAMETRY_WIZYTY: readonly ParametrWizyty[];
+/** Wartość po normalizacji (trim, małe litery) albo null, gdy nie pasuje do wzorca. */
+export function wartoscWizyty(klucz: string, surowa: unknown): string | null;
+/** Host obcego odsyłacza do zapisania albo null (własny, pusty, nie-adres, IP, host bez kropki). Nie rzuca. */
+export function hostOdsylacza(odsylacz: unknown, hostStrony: unknown): string | null;
+/** Czy odsyłacz http(s) pochodzi z naszego hosta — środek wizyty. Nie rzuca. */
+export function odsylaczWlasny(odsylacz: unknown, hostStrony: unknown): boolean;
+/** Co jedzie w adresie: kampania, potem `odsylacz`, potem `wejscie` — albo []. Nie rzuca. */
+export function paryWizyty(search: unknown, wizyta?: KontekstWizyty | null): [ParametrZrodla | ParametrWizyty, string][];
+/** `{ zrodlo }` do wniosku albo `{}` bez kampanii i bez odsyłacza. Nie rzuca. */
+export function zrodloZAdresu(search: unknown, zgodaMarketing: unknown, wizyta?: KontekstWizyty | null): { zrodlo?: ZrodloWizyty };

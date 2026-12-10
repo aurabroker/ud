@@ -55,6 +55,38 @@
    kopiowanie). Wniosek odbiorcy będzie wtedy „Google Ads" z cudzym gclid —
    import konwersji offline (etap 2, jeszcze go nie ma) musi wysłać jeden
    gclid najwyżej raz, a ten sam gclid u różnych klientów pominąć.
+
+   ETAP 1B (09.12.2026) — STRONA WEJŚCIA I DOMENA ODSYŁACZA. Właściciel chce
+   wiedzieć, które podstrony polecają asystenci AI, a Perplexity, Gemini,
+   Copilot i wyszukiwarki nie doklejają żadnego utm_source — przeglądarka
+   podaje za to odsyłacz. Dwa nowe parametry jadą tą samą drogą co utm_*:
+   `odsylacz` (SAM HOST strony, z której klient przyszedł — nigdy ścieżka ani
+   zapytanie, bo mogą nieść cudze dane) i `wejscie` (ścieżka strony, na którą
+   wszedł). O tym, skąd się biorą, decyduje odsyłacz przeglądarki:
+
+     • z naszego hosta — środek wizyty: bierzemy to, co przyjechało w adresie,
+       i niczego nie liczymy (brakującego `wejscie` nie zgadujemy);
+     • każdy inny (obcy, pusty) — NOWE WEJŚCIE: wartości z adresu pomijamy
+       i liczymy od nowa. `wejscie` = bieżąca ścieżka, `odsylacz` = host obcego
+       odsyłacza, jeśli da się go nazwać (http, https albo android-app; z kropką
+       i literą, więc nie adres IP ani nazwa sieci wewnętrznej). Adres
+       skopiowany z paska albo zapisany w zakładce nie przenosi więc cudzej
+       strony wejścia.
+
+   Samo `wejscie` niczego nie uruchamia: wizyta bez parametrów kampanii i bez
+   zewnętrznego odsyłacza ma dalej czyste adresy i zero nasłuchów. Na ścieżkach
+   bez Pixela (/wniosek/, /podziekowanie/, /wycofaj-zgode/ — window.UD_TAGI.
+   bezPixela) `wejscie` nie powstaje: adres następnej strony poszedłby do
+   Pixela z informacją, że wizyta zaczęła się od strony z ankietą medyczną.
+   Kreator liczy stronę wejścia sam, z tej samej reguły (paryWizyty w
+   @ud/wniosek), której ten fragment jest kopią; zgodność na wspólnej tabeli
+   przypadków pilnuje test/zrodlo.spec.js.
+
+   Skutek uboczny: od tego etapu adresy z parametrami ma KAŻDA wizyta z innej
+   strony (większość ruchu z wyszukiwarek), nie tylko ruch z kampanii — po
+   zgodzie na cookies GA4, Ads i Pixel widzą `odsylacz` i `wejscie` w adresach
+   kolejnych stron. Nadal niczego nie zapisujemy w urządzeniu; czy sam odczyt
+   document.referrer wymaga zgody (art. 399 PKE), rozstrzyga prawnik.
 */
 (function () {
   'use strict';
@@ -97,9 +129,98 @@
       return wynik;
     };
 
+    /* ── strona wejścia i domena odsyłacza (kopia paryWizyty z pakietu) ── */
+
+    var ODSYLACZ = /^[a-z0-9.-]{1,100}$/;
+    var WEJSCIE = /^\/[a-z0-9\/_-]{0,150}$/;
+    /* Ścieżki bez Pixela — kopia TAGI.bezPixela (src/lib/analityka.ts) na wypadek,
+       gdyby window.UD_TAGI nie było; zgodność z TAGI sprawdza test. */
+    var BEZ_WEJSCIA = ['/wniosek/', '/podziekowanie/', '/wycofaj-zgode/'];
+
+    /* Wartość po normalizacji (trim, małe litery) albo null. */
+    var wizyty = function (klucz, surowa) {
+      if (typeof surowa !== 'string') return null;
+      var v = surowa.trim().toLowerCase();
+      if (klucz === 'odsylacz') return ODSYLACZ.test(v) ? v : null;
+      if (klucz === 'wejscie') return WEJSCIE.test(v) && v.indexOf('//') === -1 ? v : null;
+      return null;
+    };
+
+    var bezWww = function (host) { return host.indexOf('www.') === 0 ? host.slice(4) : host; };
+
+    /* wlasny — odsyłacz http(s) z naszego hosta; host — nazwa hosta obcego
+       odsyłacza do zapisania albo null. Pełny adres odsyłacza nie wychodzi poza
+       tę funkcję. Porównanie z naszym hostem idzie pierwsze. */
+    var stanOdsylacza = function (odsylacz, hostStrony) {
+      var BRAK = { wlasny: false, host: null };
+      try {
+        if (typeof odsylacz !== 'string' || odsylacz === '') return BRAK;
+        var nasz = typeof hostStrony === 'string' ? hostStrony.trim().toLowerCase() : '';
+        if (nasz === '') return BRAK;
+        var u = new URL(odsylacz);
+        var http = u.protocol === 'http:' || u.protocol === 'https:';
+        if (!http && u.protocol !== 'android-app:') return BRAK;
+        var host = String(u.hostname).toLowerCase();
+        if (http && bezWww(host) === bezWww(nasz)) return { wlasny: true, host: null };
+        if (!ODSYLACZ.test(host) || host.indexOf('.') === -1 || !/[a-z]/.test(host)) return BRAK;
+        return { wlasny: false, host: host };
+      } catch (e) {
+        return BRAK;
+      }
+    };
+
+    var sciezkaWejscia = function (sciezka, bezWejscia) {
+      var v = wizyty('wejscie', sciezka);
+      if (v === null) return null;
+      if (Array.isArray(bezWejscia)) {
+        for (var i = 0; i < bezWejscia.length; i++) {
+          var prefiks = bezWejscia[i];
+          if (typeof prefiks === 'string' && prefiks !== '' && v.indexOf(prefiks.toLowerCase()) === 0) return null;
+        }
+      }
+      return v;
+    };
+
+    /* Wszystko liczone RAZ, przy starcie (portal nie ma nawigacji bez
+       przeładowania), a każdy odczyt w osobnym try: zablokowany
+       document.referrer nie może wyłączyć niesienia utm_*. */
+    var search = '';
+    try { search = location.search; } catch (e) { search = ''; }
     var pary = [];
-    try { pary = zAdresu(location.search); } catch (e) { pary = []; }
-    if (pary.length === 0) return;      // nic do niesienia — nie słuchamy kliknięć
+    try { pary = zAdresu(search); } catch (e) { pary = []; }
+
+    var odsylacz = null;
+    var wejscie = null;
+    try {
+      var zapytanie = new URLSearchParams(typeof search === 'string' ? search : '');
+      odsylacz = wizyty('odsylacz', zapytanie.get('odsylacz'));
+      wejscie = wizyty('wejscie', zapytanie.get('wejscie'));
+    } catch (e) { odsylacz = null; wejscie = null; }
+
+    var hostStrony;
+    try { hostStrony = location.hostname; } catch (e) { hostStrony = undefined; }
+    if (typeof hostStrony === 'string' && hostStrony.trim() !== '') {
+      var odsylaczStrony;
+      try { odsylaczStrony = document.referrer; } catch (e) { odsylaczStrony = undefined; }
+      var stan = stanOdsylacza(odsylaczStrony, hostStrony);
+      if (!stan.wlasny) {
+        // Nowe wejście: wartości z adresu nie są nasze (skopiowany link, zakładka).
+        odsylacz = stan.host;
+        var sciezka;
+        try { sciezka = location.pathname; } catch (e) { sciezka = undefined; }
+        var bezWejscia = BEZ_WEJSCIA;
+        try {
+          if (window.UD_TAGI && Array.isArray(window.UD_TAGI.bezPixela)) bezWejscia = window.UD_TAGI.bezPixela;
+        } catch (e) { bezWejscia = BEZ_WEJSCIA; }
+        wejscie = sciezkaWejscia(sciezka, bezWejscia);
+      }
+    }
+
+    // Ani kampanii, ani odsyłacza — nic do niesienia, nie słuchamy kliknięć.
+    // Samo `wejscie` źródłem nie jest, więc dopisujemy je dopiero po tym warunku.
+    if (pary.length === 0 && odsylacz === null) return;
+    if (odsylacz !== null) pary.push(['odsylacz', odsylacz]);
+    if (wejscie !== null) pary.push(['wejscie', wejscie]);
 
     /* ── co dekorujemy ─────────────────────────────────────── */
 

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { RYZYKA, GRANICE_CIALA, doWysylki, sprawdzKrok, KROKI } from '@ud/wniosek';
+import { RYZYKA, GRANICE_CIALA, doWysylki, sprawdzKrok, KROKI, zrodloZAdresu } from '@ud/wniosek';
 import { kodFunkcji, AsyncFunction } from './pomocnicy-funkcji.js';
 
 /**
@@ -190,5 +190,65 @@ test.describe('form-submit: granice z 12.10.2026', () => {
     expect(zrodlo.indexOf('pozaGranicami(record)')).toBeGreaterThan(0);
     expect(zrodlo.indexOf('pozaGranicami(record)')).toBeLessThan(zrodlo.indexOf(".from('ud_clients').insert"));
     expect(KROKI.map((k) => k.id)).toContain('dane');
+  });
+});
+
+/**
+ * Źródło leada (etap 1 z 20.11.2026, etap 1b z 09.12.2026): `form-submit` się
+ * nie zmienia — kopiuje ciało żądania do `form_data`, więc `zrodlo` ląduje tam
+ * samo, razem ze stroną wejścia i hostem odsyłacza. Ten test pilnuje tego na
+ * PRAWDZIWYM źródle funkcji: gdyby ktoś zaczął wybierać pola do `form_data`,
+ * panel przestałby widzieć źródło bez jednego czerwonego testu po stronie
+ * kreatora.
+ */
+test.describe('form-submit: źródło leada trafia do form_data bez zmian w funkcji', () => {
+  // To, co kreator wysłałby po wejściu z Perplexity na wpis bloga i z reklamy na stronę główną.
+  const PRZYPADKI = [
+    ['odsyłacz z asystenta AI', zrodloZAdresu('?odsylacz=www.perplexity.ai&wejscie=%2Fblog%2Fx%2F', false,
+      { sciezka: '/wniosek/', odsylacz: 'https://utratadochodu.pl/kalkulator/', host: 'utratadochodu.pl' })],
+    ['ChatGPT (utm_source), wejście wprost na wniosek', zrodloZAdresu('?utm_source=chatgpt.com', false,
+      { sciezka: '/wniosek/', odsylacz: '', host: 'utratadochodu.pl' })],
+    ['reklama ze zgodą na marketing', zrodloZAdresu('?gclid=Cj0_x-1&utm_source=ads&utm_medium=cpc&utm_campaign=jesien26&wejscie=%2F', true,
+      { sciezka: '/wniosek/', odsylacz: 'https://utratadochodu.pl/', host: 'utratadochodu.pl' })],
+  ];
+
+  test('tabela przypadków niesie nowe pola (inaczej test nic nie sprawdza)', () => {
+    expect(PRZYPADKI[0][1]).toEqual({
+      zrodlo: { odsylacz: 'www.perplexity.ai', strona_wejscia: '/blog/x/', platne: false, zgoda_marketing: false },
+    });
+    expect(PRZYPADKI[1][1]).toEqual({
+      zrodlo: { utm_source: 'chatgpt.com', strona_wejscia: '/wniosek/', platne: false, zgoda_marketing: false },
+    });
+    expect(PRZYPADKI[2][1].zrodlo).toMatchObject({ gclid: 'Cj0_x-1', strona_wejscia: '/', platne: true, zgoda_marketing: true });
+  });
+
+  for (const [nazwa, pole] of PRZYPADKI) {
+    test(`${nazwa}: form_data.zrodlo = to, co wysłał kreator; żadna kolumna go nie dostaje`, async () => {
+      const f = await zaladuj();
+      const r = await f.wyslij({ ...wniosek(), ...pole });
+      expect(r.status, JSON.stringify(r.cialo)).toBe(200);
+      expect(f.zapisane).toHaveLength(1);
+      const [wiersz] = f.zapisane;
+      expect(wiersz.form_data.zrodlo).toEqual(pole.zrodlo);
+      // Poza form_data źródła nie ma: ani kolumny `zrodlo`, ani wartości w innym polu.
+      const { form_data: _, ...kolumny } = wiersz;
+      expect(kolumny).not.toHaveProperty('zrodlo');
+      expect(JSON.stringify(kolumny)).not.toMatch(/perplexity|strona_wejscia|odsylacz|chatgpt|jesien26|Cj0_x-1/);
+      expect(f.logi).toEqual([]);
+    });
+  }
+
+  test('wniosek bez źródła: form_data nie ma klucza zrodlo', async () => {
+    const f = await zaladuj();
+    expect(zrodloZAdresu('', false, { sciezka: '/wniosek/', odsylacz: '', host: 'utratadochodu.pl' })).toEqual({});
+    const r = await f.wyslij(wniosek());
+    expect(r.status).toBe(200);
+    expect(f.zapisane[0].form_data).not.toHaveProperty('zrodlo');
+  });
+
+  test('funkcja nie wymienia pól źródła — przechodzi całe ciało żądania', async () => {
+    const { readFileSync } = await import('node:fs');
+    const kod = readFileSync(new URL('../../../supabase/functions/form-submit/index.ts', import.meta.url), 'utf8');
+    expect(kod).not.toMatch(/strona_wejscia|odsylacz|wejscie/);
   });
 });

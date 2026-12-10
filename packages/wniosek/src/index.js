@@ -19,4 +19,9 @@ export {
   wartoscZrodlaPoprawna,
   parametryZrodla,
   zrodloZAdresu,
+  PARAMETRY_WIZYTY,
+  wartoscWizyty,
+  hostOdsylacza,
+  odsylaczWlasny,
+  paryWizyty,
 } from './zrodlo.js';

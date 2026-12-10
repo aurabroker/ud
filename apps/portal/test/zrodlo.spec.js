@@ -1,11 +1,15 @@
 import { test, expect } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import {
-  parametryZrodla, wartoscZrodlaPoprawna, zrodloZAdresu,
+  parametryZrodla, wartoscZrodlaPoprawna, zrodloZAdresu, paryWizyty, wartoscWizyty,
 } from '@ud/wniosek';
-import { reklama } from '../functions/kup-online/[[reszta]].js';
+import { reklama, wizyta } from '../functions/kup-online/[[reszta]].js';
+// Jedna tabela przypadków reguły wizyty dla pakietu i dla skryptu strony.
+import {
+  WZORCOWE, iloczyn, BEZ_WEJSCIA, PERPLEXITY,
+} from '../../../packages/wniosek/test/przypadki-wizyty.js';
 // Reguła „Google Ads" z panelu — jedna dla listy klientów, statystyk i licznika
 // /kup-online. Czysty JS bez importów, więc da się go wziąć i stąd.
 import { rodzajZrodla } from '../../panel/src/lib/zrodlo.js';
@@ -28,10 +32,26 @@ const acorn = createRequire(createRequire(import.meta.url).resolve('svelte/packa
  * Pierwsza część pliku sprawdza, że się zgadzają — na tabeli trudnych
  * wejść, zachowaniem, nie porównaniem tekstu. Druga — przeglądarkę: adresy
  * po kliknięciu, ciało wniosku i to, że w urządzeniu nic nie zostaje.
+ *
+ * Etap 1b (09.12.2026): do adresu dochodzą `odsylacz` (sam host strony,
+ * z której klient przyszedł) i `wejscie` (ścieżka strony, na którą wszedł).
+ * Skrypt strony jest kopią `paryWizyty` z pakietu — zgodność sprawdzamy na
+ * pełnym iloczynie przypadków (zapytania × odsyłacze × ścieżki × hosty), bo
+ * rozjazd kopii wychodzi tam, gdzie adres spotyka się z odsyłaczem. Kreator
+ * zapisuje je w `zrodlo` jako `odsylacz` i `strona_wejscia`.
  */
 
 const ZRODLO_JS = readFileSync('public/zrodlo.js', 'utf8');
 const MIGRACJA = readFileSync('../../supabase/migrations/20261120100000_klikniecia_zrodlo_reklamy.sql', 'utf8');
+// Migracje etapu 1b szukamy po końcówce nazwy: numer wersji zmienia się, gdy
+// baza nada własny (plik jest wtedy przemianowywany).
+const migracja = (nazwa) => {
+  const pliki = readdirSync('../../supabase/migrations').filter((p) => p.endsWith(`_${nazwa}.sql`));
+  expect(pliki, `dokładnie jedna migracja *_${nazwa}.sql`).toHaveLength(1);
+  return readFileSync(`../../supabase/migrations/${pliki[0]}`, 'utf8');
+};
+const MIGRACJA_WIZYTY = migracja('klikniecia_wejscie_odsylacz');
+const MIGRACJA_STRON = migracja('statystyki_zrodla_strony');
 const GCLID = 'Cj0KCQiA_gclid-TEST_123';
 const REKLAMA = `?gclid=${GCLID}&utm_source=ads&utm_medium=internet&utm_campaign=jesien26&utm_term=utratadochodu`;
 
@@ -41,14 +61,20 @@ const REKLAMA = `?gclid=${GCLID}&utm_source=ads&utm_medium=internet&utm_campaign
  * Wykonuje public/zrodlo.js w osobnym kontekście z podstawionym `location`
  * i `document`. Zwraca API (window.UDZrodlo) i zarejestrowane nasłuchy.
  */
-function skrypt(search, { origin = 'https://utratadochodu.pl', kontekst = {} } = {}) {
+function skrypt(search, {
+  origin = 'https://utratadochodu.pl', kontekst = {}, sciezka = '/', odsylacz = '', host, bezPixela,
+} = {}) {
   const sluchacze = [];
-  const okno = {};
+  // Bez UD_TAGI skrypt bierze wbudowaną listę ścieżek bez Pixela; z nim — tę z okna (jak na stronie).
+  const okno = bezPixela === undefined ? {} : { UD_TAGI: { bezPixela } };
   const ctx = {
     window: okno,
-    location: { search, origin, href: `${origin}/${search}` },
+    location: {
+      search, origin, href: `${origin}${sciezka}${search}`, pathname: sciezka, hostname: host ?? new URL(origin).hostname,
+    },
     document: {
       baseURI: `${origin}/`,
+      referrer: odsylacz,
       addEventListener: (typ, fn, przechwytywanie) => sluchacze.push({ typ, fn, przechwytywanie }),
     },
     URL,
@@ -63,10 +89,31 @@ function skrypt(search, { origin = 'https://utratadochodu.pl', kontekst = {} } =
 }
 
 /** Pary [klucz, wartość], które skrypt dokleił do odnośnika na /wniosek/. */
-function doklejone(search) {
-  const { api } = skrypt(search);
-  return [...new URL(api.adres('https://utratadochodu.pl/wniosek/')).searchParams];
+function doklejone(search, opcje = {}) {
+  const origin = opcje.origin ?? 'https://utratadochodu.pl';
+  const { api } = skrypt(search, opcje);
+  return [...new URL(api.adres(`${origin}/wniosek/`)).searchParams];
 }
+
+/**
+ * To samo co doklejone(), ale w jednym kontekście i ze skryptem skompilowanym raz —
+ * do tabel na ponad sto tysięcy wierszy (nowy kontekst na wiersz liczyłby się minutami).
+ * Skrypt jest funkcją wywołaną w miejscu i niczego nie zostawia w zakresie globalnym,
+ * więc wystarczy podmienić `window`, `location` i `document`. Że to nie zmienia wyniku,
+ * pilnuje test iloczynu: co kilkaset wierszy porównuje z doklejone().
+ */
+const SKRYPT = new vm.Script(ZRODLO_JS);
+const WSPOLNY = vm.createContext({ URL, URLSearchParams });
+function doklejoneSzybko(search, { origin, sciezka, odsylacz, host, bezPixela }) {
+  WSPOLNY.window = bezPixela === undefined ? {} : { UD_TAGI: { bezPixela } };
+  WSPOLNY.location = { search, origin, href: `${origin}${sciezka}${search}`, pathname: sciezka, hostname: host };
+  WSPOLNY.document = { baseURI: `${origin}/`, referrer: odsylacz, addEventListener() {} };
+  SKRYPT.runInContext(WSPOLNY);
+  return [...new URL(WSPOLNY.window.UDZrodlo.adres(`${origin}/wniosek/`)).searchParams];
+}
+
+/** Domyślny kontekst atrapy: strona główna, bez odsyłacza, wbudowana lista ścieżek bez Pixela. */
+const DOMYSLNY = { sciezka: '/', odsylacz: '', host: 'utratadochodu.pl', bezWejscia: BEZ_WEJSCIA };
 
 /** Trudne wejścia — wspólne dla wszystkich kopii reguł. */
 const TRUDNE = [
@@ -93,6 +140,15 @@ const TRUDNE = [
   '?utm_source=adsx&utm_medium=cpc', '?utm_source=google&utm_medium=cpc&utm_source=bing',
   '?utm_source=<script>alert(1)</script>', '?utm_source=%22%3E%3Cimg%20src%3Dx%3E', '?utm_source=a#gclid=b',
   '?&&&=&=', '???gclid=abc', '?=gclid', '?gclid', '?__proto__=x&constructor=y&utm_source=ok',
+  // Etap 1b: parametry wizyty — poprawne, na granicy, spoza wzorców, duplikaty.
+  '?wejscie=%2Fblog%2Fx%2F&odsylacz=www.perplexity.ai', '?utm_source=chatgpt.com&wejscie=%2Fblog%2Fx%2F',
+  '?gclid=abc&odsylacz=www.google.com&wejscie=%2F', '?odsylacz=WWW.Perplexity.AI&wejscie=%2FBlog%2FX%2F&utm_source=x',
+  '?wejscie=%2F%2Fevil%2F&utm_source=x', '?wejscie=%2Fa.b&utm_source=x', '?wejscie=%2Fa%3Fb%3D1&utm_source=x', '?wejscie=blog&utm_source=x',
+  `?wejscie=%2F${'a'.repeat(150)}&utm_source=x`, `?wejscie=%2F${'a'.repeat(151)}&utm_source=x`,
+  `?odsylacz=${'a'.repeat(100)}`, `?odsylacz=${'a'.repeat(101)}&utm_source=x`, '?odsylacz=a%2Fb&utm_source=x', '?odsylacz=x.pl%3A8443&utm_source=x',
+  '?odsylacz=https%3A%2F%2Fwww.perplexity.ai%2Fsearch%3Fq%3Dtajne&utm_source=x', '?odsylacz=&wejscie=&utm_source=x',
+  '?odsylacz=zly%20host&odsylacz=dobry.pl&utm_source=x', '?wejscie=%2Fa%2F&wejscie=%2Fb%2F&utm_campaign=k',
+  '?utm_source=%20ChatGPT.com%20&odsylacz=%20l.messenger.com%20&wejscie=%20%2Fblog%2Fx%2F%20',
 ];
 
 /* ── CHECK-i z migracji jako funkcje JS (z tekstu pliku) ────────────────── */
@@ -120,8 +176,77 @@ const checkGad = (() => {
 
 test.describe('jedna reguła w czterech miejscach', () => {
   test('skrypt strony dokleja dokładnie to, co pakiet uznaje za poprawne — na każdym trudnym wejściu', () => {
+    let zKampania = 0;
     for (const search of TRUDNE) {
-      expect(doklejone(search), search).toEqual(parametryZrodla(search));
+      // Atrapa: strona główna bez odsyłacza, czyli nowe wejście — do kampanii dochodzi `wejscie=/`.
+      const pary = paryWizyty(search, DOMYSLNY);
+      expect(doklejone(search), search).toEqual(pary);
+      // Parametry kampanii jadą bez zmian (jak przed etapem 1b), parametry wizyty po nich.
+      expect(pary.filter(([k]) => k !== 'odsylacz' && k !== 'wejscie'), search).toEqual(parametryZrodla(search));
+      if (pary.length > 0) zKampania += 1;
+    }
+    expect(zKampania).toBeGreaterThan(40);
+  });
+
+  test('skrypt strony = paryWizyty z pakietu: wiersze wzorcowe (wynik policzony na papierze)', () => {
+    for (const [opis, search, odsylacz, sciezka, host, bezWejscia, wynik] of WZORCOWE) {
+      // Kreator nie podaje listy ścieżek bez Pixela (undefined); skryptowi odpowiada wtedy pusta lista w UD_TAGI.
+      const pary = doklejone(search, { origin: `https://${host}`, sciezka, odsylacz, host, bezPixela: bezWejscia ?? [] });
+      expect(pary, opis).toEqual(wynik);
+    }
+  });
+
+  test('skrypt strony = paryWizyty z pakietu: pełny iloczyn zapytań, odsyłaczy, ścieżek i hostów', () => {
+    // Rozjazd kopii wychodzi tam, gdzie adres spotyka się z odsyłaczem, ścieżką albo hostem —
+    // dlatego wszystko ze wszystkim, a nie kilka wybranych wierszy.
+    test.setTimeout(180_000);
+    let ile = 0;
+    let niepuste = 0;
+    let zOsobnegoKontekstu = 0;
+    const roznice = [];
+    const tajne = /tajne|\/search|haslo|jan:/;
+    for (const p of iloczyn()) {
+      ile += 1;
+      const oczekiwane = JSON.stringify(paryWizyty(p.search, p));
+      const origin = `https://${p.host.toLowerCase()}`;
+      // Trzy sposoby podania listy skryptowi: brak UD_TAGI (wbudowana kopia), UD_TAGI z listą, UD_TAGI z pustą.
+      const warianty = p.bezWejscia === undefined ? [{ bezPixela: [] }] : [{ bezPixela: p.bezWejscia }, {}];
+      for (const wariant of warianty) {
+        const opcje = { origin, sciezka: p.sciezka, odsylacz: p.odsylacz, host: p.host, ...wariant };
+        const pary = JSON.stringify(doklejoneSzybko(p.search, opcje));
+        if (pary !== oczekiwane && roznice.length < 5) roznice.push({ ...p, wariant, skrypt: pary, pakiet: oczekiwane });
+        // Co kilkaset wierszy to samo w świeżym kontekście: wspólny kontekst nie może zmieniać wyniku.
+        if (ile % 397 === 0) {
+          zOsobnegoKontekstu += 1;
+          expect(JSON.stringify(doklejone(p.search, opcje)), JSON.stringify(p)).toBe(pary);
+        }
+      }
+      if (oczekiwane !== '[]') niepuste += 1;
+      // Pełny odsyłacz nie wychodzi poza funkcję: w adresie jest najwyżej jego host.
+      if (!p.search.includes('tajne') && tajne.test(oczekiwane)) roznice.push({ ...p, wyciek: oczekiwane });
+    }
+    expect(roznice, 'skrypt strony i pakiet dają różne pary').toEqual([]);
+    expect(ile).toBeGreaterThan(100_000);
+    expect(niepuste, 'tabela bez par do niesienia nic nie sprawdza').toBeGreaterThan(30_000);
+    expect(zOsobnegoKontekstu).toBeGreaterThan(300);
+  });
+
+  test('wbudowana lista ścieżek bez Pixela w skrypcie = TAGI.bezPixela', () => {
+    const tagi = readFileSync('src/lib/analityka.ts', 'utf8').match(/bezPixela: \[([^\]]+)\]/);
+    expect(tagi, 'TAGI.bezPixela w analityka.ts').not.toBeNull();
+    const zTagow = [...tagi[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    expect(zTagow).toEqual(BEZ_WEJSCIA);
+    const wSkrypcie = ZRODLO_JS.match(/var BEZ_WEJSCIA = \[([^\]]+)\]/);
+    expect(wSkrypcie, 'BEZ_WEJSCIA w public/zrodlo.js').not.toBeNull();
+    expect([...wSkrypcie[1].matchAll(/'([^']+)'/g)].map((m) => m[1])).toEqual(zTagow);
+    // I działa: te same ścieżki z UD_TAGI i bez niego nie dają `wejscie`.
+    for (const sciezka of zTagow) {
+      for (const opcje of [{}, { bezPixela: zTagow }]) {
+        expect(doklejone('?utm_source=x', { sciezka, ...opcje }), sciezka).toEqual([['utm_source', 'x']]);
+      }
+      // UD_TAGI bez tablicy (zepsute) → wbudowana kopia, nie „bez listy".
+      const { api } = skrypt('?utm_source=x', { sciezka, kontekst: { window: { UD_TAGI: { bezPixela: 'nie-tablica' } } } });
+      expect(api.adres('https://utratadochodu.pl/o-nas/')).toBe('https://utratadochodu.pl/o-nas/?utm_source=x');
     }
   });
 
@@ -163,6 +288,85 @@ test.describe('jedna reguła w czterech miejscach', () => {
     expect(MIGRACJA).toMatch(/add column if not exists gad_campaignid text;/);
   });
 
+  test('funkcja /kup-online zapisuje wejscie, odsylacz i utm_source zgodnie z pakietem; CHECK-i migracji 1b to ten sam wzorzec', () => {
+    // CHECK-i z tekstu migracji jako predykaty JS.
+    const wzor = (kolumna) => {
+      const m = MIGRACJA_WIZYTY.match(new RegExp(`${kolumna} is null or \\(?${kolumna} ~ '([^']+)'`));
+      expect(m, `w migracji 1b nie ma wzorca ${kolumna}`).not.toBeNull();
+      return new RegExp(m[1]);
+    };
+    expect(MIGRACJA_WIZYTY).toContain("position('//' in wejscie) = 0");
+    const checkWejscie = (v) => wzor('wejscie').test(v) && !v.includes('//');
+    const checkOdsylacz = (v) => wzor('odsylacz').test(v);
+    const [, min, max] = MIGRACJA_WIZYTY.match(/char_length\(utm_source\) between (\d+) and (\d+)/) ?? [];
+    expect([min, max]).toEqual(['1', '100']);
+    expect(MIGRACJA_WIZYTY).toContain('utm_source = btrim(utm_source)');
+    const [, sterujace] = MIGRACJA_WIZYTY.match(/utm_source !~ '([^']+)'/) ?? [];
+    expect(sterujace, 'ten sam zakres znaków sterujących co przy utm_campaign').toBe(MIGRACJA.match(/utm_campaign !~ '([^']+)'/)[1]);
+    const checkUtmSource = (v) => [...v].length >= 1 && [...v].length <= 100 && v === v.replace(/^ +| +$/g, '') && !new RegExp(sterujace).test(v);
+
+    // Funkcja = pakiet, na każdym trudnym zapytaniu; wszystko, co zapisze, przechodzi CHECK.
+    let zapisanych = 0;
+    for (const search of TRUDNE) {
+      // Jak w teście reklama(): surowe zapytanie, bez przejścia przez URL (ten uciąłby wszystko po „#").
+      const p = new URLSearchParams(search);
+      const oczekiwane = {};
+      const wejscie = wartoscWizyty('wejscie', p.get('wejscie'));
+      const odsylacz = wartoscWizyty('odsylacz', p.get('odsylacz'));
+      const utm = Object.fromEntries(parametryZrodla(search)).utm_source;
+      if (wejscie !== null) oczekiwane.wejscie = wejscie;
+      if (odsylacz !== null) oczekiwane.odsylacz = odsylacz;
+      if (utm !== undefined) oczekiwane.utm_source = utm;
+      const wiersz = wizyta(p);
+      expect(wiersz, search).toEqual(oczekiwane);
+      if (wiersz.wejscie !== undefined) expect(checkWejscie(wiersz.wejscie), search).toBe(true);
+      if (wiersz.odsylacz !== undefined) expect(checkOdsylacz(wiersz.odsylacz), search).toBe(true);
+      if (wiersz.utm_source !== undefined) expect(checkUtmSource(wiersz.utm_source), search).toBe(true);
+      zapisanych += Object.keys(wiersz).length;
+    }
+    expect(zapisanych, 'tabela bez zapisywanych wartości nic nie sprawdza').toBeGreaterThan(40);
+    for (const zle of [null, undefined, {}, { get() { throw new Error('x'); } }]) expect(wizyta(zle)).toEqual({});
+
+    // Ten sam wzorzec w obie strony: wartość jest poprawna dla pakietu wtedy i tylko wtedy, gdy przyjmie ją CHECK.
+    const sciezki = ['/', '/blog/x/', '/uk/wniosek/', '/a_b-c/1', `/${'a'.repeat(150)}`, `/${'a'.repeat(151)}`, '', 'blog/x/', '/A/', '//x/',
+      '/a//b/', '/a.b', '/a?b=1', '/a#b', '/a b', '/ą/', '/a\n', 'javascript:alert(1)', 'https://utratadochodu.pl/'];
+    for (const v of sciezki) expect(checkWejscie(v), JSON.stringify(v)).toBe(wartoscWizyty('wejscie', v) === v);
+    const hosty = ['chatgpt.com', 'www.perplexity.ai', 'com.google.android.googlequicksearchbox', 'a', 'a'.repeat(100), 'a'.repeat(101), '',
+      'WWW.x.pl', 'a/b', 'https://www.perplexity.ai/', 'a b', 'a_b.pl', '[::1]', 'x.pl:8443', 'ż.pl', 'a.pl\n'];
+    for (const v of hosty) expect(checkOdsylacz(v), JSON.stringify(v)).toBe(wartoscWizyty('odsylacz', v) === v);
+
+    // Statystyki wniosków walidują te same pola tym samym wzorcem, co do znaku (bez lower/btrim).
+    for (const [pole, klucz] of [['odsylacz', 'odsylacz'], ['strona_wejscia', 'wejscie']]) {
+      const m = MIGRACJA_STRON.match(new RegExp(`\\(k\\.z ->> '${pole}'\\) ~ '([^']+)'`));
+      expect(m, `wzorzec ${pole} w migracji statystyk`).not.toBeNull();
+      const zakaz = pole === 'strona_wejscia';
+      if (zakaz) expect(MIGRACJA_STRON).toContain("position('//' in (k.z ->> 'strona_wejscia')) = 0");
+      for (const v of klucz === 'wejscie' ? sciezki : hosty) {
+        expect(new RegExp(m[1]).test(v) && !(zakaz && v.includes('//')), `${pole} ${JSON.stringify(v)}`).toBe(wartoscWizyty(klucz, v) === v);
+      }
+    }
+    expect(MIGRACJA_STRON).not.toMatch(/lower\(btrim\(k\.z ->> '(odsylacz|strona_wejscia)'/);
+  });
+
+  test('migracja 1b: trzy kolumny bez wartości domyślnej, niczego nie usuwa, bez pełnego odsyłacza i danych urządzenia', () => {
+    for (const kolumna of ['wejscie', 'odsylacz', 'utm_source']) {
+      expect(MIGRACJA_WIZYTY).toMatch(new RegExp(`add column if not exists ${kolumna} text\\s+constraint ud_klikniecia_${kolumna}_ksztalt check`));
+    }
+    const polecenia = MIGRACJA_WIZYTY.replace(/--.*$/gm, '');
+    expect(polecenia).not.toMatch(/\b(drop|delete|truncate|update)\b/i);
+    expect(polecenia).not.toMatch(/add column[^;]*\b(gclid|gbraid|wbraid|ip|user_agent|referer|referrer|url|adres)\b/i);
+    expect(polecenia).not.toMatch(/\bdefault\b(?! 20\b)/i);
+    expect(MIGRACJA_WIZYTY).toContain('returns table (wejscie text, odsylacz text, utm_source text, platne boolean, klikniec int, grup_wszystkich int)');
+    expect(MIGRACJA_WIZYTY).toMatch(/security invoker\s+set search_path = ''/);
+    expect(MIGRACJA_WIZYTY).toContain('revoke all on function public.ud_klikniecia_wejscia(date, int) from public, anon, authenticated;');
+    expect(MIGRACJA_WIZYTY).toContain('grant execute on function public.ud_klikniecia_wejscia(date, int) to service_role;');
+    // Migracja statystyk: ta sama sygnatura i typ wyniku, bez usuwania funkcji.
+    const statystyki = MIGRACJA_STRON.replace(/--.*$/gm, '');
+    expect(statystyki).toContain('create or replace function public.ud_leady_statystyki_zrodla(');
+    expect(statystyki).not.toMatch(/\bdrop\b/i);
+    expect(statystyki).not.toMatch(/gclid|gbraid|wbraid/);
+  });
+
   test('migracja: z_reklamy i zmierzonych na końcu widoku i wyniku funkcji, uprawnienia jak dotąd', () => {
     expect(MIGRACJA).toMatch(/count\(\*\)::int as klikniec,\s*\(count\(\*\) filter \(where platne\)\)::int as z_reklamy,\s*count\(platne\)::int as zmierzonych\s*from public\.ud_klikniecia/);
     expect(MIGRACJA).toContain('drop function if exists public.ud_klikniecia_tabela(date, int);');
@@ -189,6 +393,35 @@ test.describe('public/zrodlo.js poza przeglądarką', () => {
     }
   });
 
+  test('etap 1b: sam obcy odsyłacz włącza niesienie; własny, pusty i nienazwany — nie', () => {
+    // Obcy odsyłacz bez żadnych parametrów: nasłuchy są, do odnośnika idzie SAM host i bieżąca ścieżka.
+    const obcy = skrypt('', { sciezka: '/blog/x/', odsylacz: PERPLEXITY });
+    expect(obcy.sluchacze.map((s) => s.typ)).toEqual(['click', 'auxclick']);
+    const adres = obcy.api.adres('/kalkulator/');
+    expect(adres).toBe(`${STRONA}/kalkulator/?odsylacz=www.perplexity.ai&wejscie=%2Fblog%2Fx%2F`);
+    expect(adres).not.toMatch(/tajne|search/);
+    // Parametr, który odnośnik już ma, nie jest nadpisywany — także nowe.
+    expect(obcy.api.adres('/wniosek/?wejscie=%2Finne%2F&odsylacz=x.pl')).toBe('/wniosek/?wejscie=%2Finne%2F&odsylacz=x.pl');
+    expect(obcy.api.adres('/kup-online?z=wniosek')).toBe(`${STRONA}/kup-online?z=wniosek&odsylacz=www.perplexity.ai&wejscie=%2Fblog%2Fx%2F`);
+
+    // Odsyłacz z naszego hosta, pusty albo taki, którego nie nazywamy: zero nasłuchów, adresy czyste.
+    for (const odsylacz of ['', `${STRONA}/blog/x/`, 'https://www.utratadochodu.pl/', 'http://192.168.0.5/', 'http://intranet/',
+      'nie-adres', 'about:blank', 'ios-app://544007664/x', 'javascript:alert(1)']) {
+      const { api, sluchacze } = skrypt('', { sciezka: '/blog/x/', odsylacz });
+      expect(sluchacze, odsylacz).toEqual([]);
+      expect(api.adres('/wniosek/'), odsylacz).toBe('/wniosek/');
+    }
+    // Samo `wejscie` w adresie (bez kampanii i bez odsyłacza) też niczego nie włącza.
+    for (const odsylacz of ['', `${STRONA}/blog/x/`]) {
+      expect(skrypt('?wejscie=%2Fblog%2Fx%2F', { sciezka: '/kalkulator/', odsylacz }).sluchacze, odsylacz).toEqual([]);
+    }
+    // Cudze wartości w adresie otwartym bez odsyłacza (skopiowany link, zakładka) nie jadą dalej.
+    expect(skrypt('?odsylacz=www.google.com&wejscie=%2Fblog%2Fx%2F', { sciezka: '/kalkulator/' }).sluchacze).toEqual([]);
+    // W środku wizyty (odsyłacz własny) te same wartości jadą dalej bez zmian.
+    expect(doklejone('?odsylacz=www.google.com&wejscie=%2Fblog%2Fx%2F', { sciezka: '/kalkulator/', odsylacz: `${STRONA}/blog/x/` }))
+      .toEqual([['odsylacz', 'www.google.com'], ['wejscie', '/blog/x/']]);
+  });
+
   test('z parametrami: click i auxclick w fazie przechwytywania', () => {
     const { sluchacze } = skrypt(REKLAMA);
     expect(sluchacze.map((s) => [s.typ, s.przechwytywanie])).toEqual([['click', true], ['auxclick', true]]);
@@ -196,14 +429,15 @@ test.describe('public/zrodlo.js poza przeglądarką', () => {
 
   test('adres(): co dekoruje, czego nie rusza', () => {
     const { api } = skrypt(REKLAMA);
-    const dopisek = `gclid=${GCLID}&utm_source=ads&utm_medium=internet&utm_campaign=jesien26&utm_term=utratadochodu`;
+    // Atrapa to strona główna bez odsyłacza — nowe wejście, więc za kampanią idzie `wejscie=/`.
+    const dopisek = `gclid=${GCLID}&utm_source=ads&utm_medium=internet&utm_campaign=jesien26&utm_term=utratadochodu&wejscie=%2F`;
     expect(api.adres('/wniosek/')).toBe(`${STRONA}/wniosek/?${dopisek}`);
     expect(api.adres('/kup-online?z=blog')).toBe(`${STRONA}/kup-online?z=blog&${dopisek}`);
     // Parametry odnośnika zostają bajt w bajt, fragment też; istniejących nie nadpisujemy.
     expect(api.adres('/kalkulator/?dochod=12500&zawod=Lekarz%20rodzinny#odkladanie'))
       .toBe(`${STRONA}/kalkulator/?dochod=12500&zawod=Lekarz%20rodzinny&${dopisek}#odkladanie`);
     expect(api.adres('/wniosek/?agent=0004&utm_campaign=z-linku'))
-      .toBe(`${STRONA}/wniosek/?agent=0004&utm_campaign=z-linku&gclid=${GCLID}&utm_source=ads&utm_medium=internet&utm_term=utratadochodu`);
+      .toBe(`${STRONA}/wniosek/?agent=0004&utm_campaign=z-linku&gclid=${GCLID}&utm_source=ads&utm_medium=internet&utm_term=utratadochodu&wejscie=%2F`);
     expect(api.adres('/wniosek/?')).toBe(`${STRONA}/wniosek/?${dopisek}`);
     // Odnośnik, który ma już wszystko, zostaje jak był.
     expect(api.adres(`/wniosek/?${dopisek}`)).toBe(`/wniosek/?${dopisek}`);
@@ -279,6 +513,41 @@ test.describe('public/zrodlo.js poza przeglądarką', () => {
       expect(typeof wynik.api?.adres, nazwa).toBe('function');
       expect(() => wynik.api.adres('/wniosek/'), nazwa).not.toThrow();
     }
+    // Etap 1b: nowe odczyty (odsyłacz, ścieżka, host, UD_TAGI). Każdy może być zablokowany albo
+    // śmieciem — skrypt nie rzuca, a parametry kampanii jadą dalej.
+    const lokalizacja = (nadpisz) => ({
+      search: '?utm_source=x', origin: 'https://utratadochodu.pl', href: 'https://utratadochodu.pl/blog/x/?utm_source=x',
+      pathname: '/blog/x/', hostname: 'utratadochodu.pl', ...nadpisz,
+    });
+    const dokument = (opis) => Object.defineProperties({
+      baseURI: 'https://utratadochodu.pl/', addEventListener() {},
+    }, { referrer: opis });
+    const rzuca = { get() { throw new Error('zablokowane'); } };
+    const wrogieWizyty = {
+      // Odsyłacz nie do odczytania = brak odsyłacza, czyli nowe wejście: ścieżka atrapy to „/".
+      'document.referrer rzuca': [{ document: dokument(rzuca) }, 'utm_source=x&wejscie=%2F'],
+      'document.referrer nie jest tekstem': [{ document: dokument({ value: 42 }) }, 'utm_source=x&wejscie=%2F'],
+      'document.referrer to obiekt': [{ document: dokument({ value: { toString() { throw new Error('x'); } } }) }, 'utm_source=x&wejscie=%2F'],
+      'location.pathname rzuca': [{ location: Object.defineProperty(lokalizacja(), 'pathname', rzuca) }, 'utm_source=x'],
+      'location.pathname nie jest tekstem': [{ location: lokalizacja({ pathname: 42 }) }, 'utm_source=x'],
+      'location.hostname rzuca': [{ location: Object.defineProperty(lokalizacja(), 'hostname', rzuca) }, 'utm_source=x'],
+      'location.hostname pusty': [{ location: lokalizacja({ hostname: '' }) }, 'utm_source=x'],
+      'location.hostname nie jest tekstem': [{ location: lokalizacja({ hostname: 42 }) }, 'utm_source=x'],
+      'UD_TAGI rzuca': [{ window: Object.defineProperty({}, 'UD_TAGI', rzuca) }, 'utm_source=x&wejscie=%2F'],
+      'UD_TAGI.bezPixela rzuca': [{ window: { UD_TAGI: Object.defineProperty({}, 'bezPixela', rzuca) } }, 'utm_source=x&wejscie=%2F'],
+      'UD_TAGI.bezPixela ze śmieciami': [{ window: { UD_TAGI: { bezPixela: [null, 5, {}, '', '/nie-ta/'] } } }, 'utm_source=x&wejscie=%2F'],
+    };
+    for (const [nazwa, [kontekst, oczekiwane]] of Object.entries(wrogieWizyty)) {
+      let wynik;
+      expect(() => { wynik = skrypt('?utm_source=x', { kontekst, odsylacz: PERPLEXITY }); }, nazwa).not.toThrow();
+      expect(typeof wynik.api?.adres, nazwa).toBe('function');
+      const adres = wynik.api.adres('https://utratadochodu.pl/wniosek/');
+      // Odsyłacz z atrapy jest obcy tam, gdzie da się go odczytać — wtedy dochodzi `odsylacz`.
+      const bezOdsylacza = new URL(adres).searchParams;
+      bezOdsylacza.delete('odsylacz');
+      expect(bezOdsylacza.toString(), nazwa).toBe(oczekiwane);
+      expect(adres, nazwa).not.toMatch(/tajne|search/);
+    }
     // Zamrożone okno: przypisanie UDZrodlo rzuciłoby w trybie ścisłym.
     expect(() => skrypt(REKLAMA, { kontekst: { window: Object.freeze({}) } })).not.toThrow();
   });
@@ -321,6 +590,8 @@ const ATRAPA_TURNSTILE = 'window.turnstile={render:function(){return "w1"},getRe
   + 'reset:function(){},remove:function(){}};window.onloadTurnstileCallback&&window.onloadTurnstileCallback();';
 const ID_SZKICU = '22222222-2222-4222-8222-222222222222';
 const PESEL = '90010112349';
+/** Ścieżka najnowszego wpisu bloga — strona, na którą trafia się z odpowiedzi asystenta. */
+const WPIS = `/blog/${JSON.parse(readFileSync('src/dane/artykuly.json', 'utf8')).artykuly[0].slug}/`;
 
 /**
  * Wspólne atrapy: Turnstile przez page.route (nie addInitScript — CLAUDE.md),
@@ -382,13 +653,16 @@ test.describe('w przeglądarce', () => {
     await page.goto(`/${REKLAMA}`);
     await page.locator('header a[href="/wniosek/"]').click();
     await page.waitForURL('**/wniosek/**');
+    // Wejście bez odsyłacza na stronę główną: do kampanii dochodzi strona wejścia.
     expect(parametry(page.url())).toEqual({
-      gclid: GCLID, utm_source: 'ads', utm_medium: 'internet', utm_campaign: 'jesien26', utm_term: 'utratadochodu',
+      gclid: GCLID, utm_source: 'ads', utm_medium: 'internet', utm_campaign: 'jesien26', utm_term: 'utratadochodu', wejscie: '/',
     });
-    // I dalej: z wniosku na kalkulator parametry jadą kolejny raz.
+    // I dalej: z wniosku na kalkulator parametry jadą kolejny raz — strona wejścia zostaje ta pierwsza.
     await page.locator('header a[href="/kalkulator/"]').first().click();
     await page.waitForURL('**/kalkulator/**');
-    expect(parametry(page.url())).toMatchObject({ gclid: GCLID, utm_campaign: 'jesien26' });
+    expect(parametry(page.url())).toEqual({
+      gclid: GCLID, utm_source: 'ads', utm_medium: 'internet', utm_campaign: 'jesien26', utm_term: 'utratadochodu', wejscie: '/',
+    });
     await bezAwarii(page, bledy);
   });
 
@@ -397,7 +671,7 @@ test.describe('w przeglądarce', () => {
     await page.goto(`/o-nas/${REKLAMA}`);
     // Nic nie przepisuje DOM-u przy wczytaniu: odnośniki strony są czyste.
     const zParametrami = await page.evaluate(() => [...document.querySelectorAll('a[href]')]
-      .filter((a) => /gclid|utm_/.test(a.getAttribute('href'))).length);
+      .filter((a) => /gclid|utm_|wejscie|odsylacz/.test(a.getAttribute('href'))).length);
     expect(zParametrami).toBe(0);
 
     await wstaw(page, [['pozniej', '/kalkulator/?dochod=12500#odkladanie']]);
@@ -407,6 +681,7 @@ test.describe('w przeglądarce', () => {
     expect(u.hash).toBe('#odkladanie');
     expect(u.searchParams.get('dochod')).toBe('12500');
     expect(u.searchParams.get('gclid')).toBe(GCLID);
+    expect(u.searchParams.get('wejscie')).toBe('/o-nas/');
     expect(u.search.startsWith('?dochod=12500&')).toBe(true);
     await bezAwarii(page, bledy);
   });
@@ -430,7 +705,7 @@ test.describe('w przeglądarce', () => {
     await page.goto(`/?gclid=%3Cscript%3E&utm_campaign=${'k'.repeat(101)}&utm_source=ads&gbraid=GB_1&utm_medium=a%09b`);
     await page.locator('header a[href="/wniosek/"]').click();
     await page.waitForURL('**/wniosek/**');
-    expect(parametry(page.url())).toEqual({ gbraid: 'GB_1', utm_source: 'ads' });
+    expect(parametry(page.url())).toEqual({ gbraid: 'GB_1', utm_source: 'ads', wejscie: '/' });
     await bezAwarii(page, bledy);
   });
 
@@ -486,6 +761,90 @@ test.describe('w przeglądarce', () => {
     const p = parametry(kupOnline[0]);
     expect(p).toMatchObject({ z: 'test', gclid: GCLID, utm_campaign: 'jesien26', gad_campaignid: '123' });
     expect(kupOnline[0].indexOf('z=test')).toBeLessThan(kupOnline[0].indexOf('gclid='));
+    // Wejście wprost na /wniosek/ (ścieżka bez Pixela): skrypt nie wpisuje jej do adresu jako strony wejścia.
+    expect(p).not.toHaveProperty('wejscie');
+    await bezAwarii(page, bledy);
+  });
+
+  test('etap 1b: wejście z Perplexity na wpis bloga → odnośniki niosą SAM host odsyłacza i stronę wejścia', async ({ page, context }) => {
+    const { bledy, kupOnline } = await przygotuj(page);
+    await page.goto(WPIS, { referer: PERPLEXITY });
+    // Warunek wstępny: przeglądarka naprawdę podała stronie pełny adres z zapytaniem — inaczej test nic nie mówi.
+    expect(await page.evaluate(() => document.referrer)).toContain('tajne');
+    // Nic nie przepisuje DOM-u przy wczytaniu i nic nie trafia do urządzenia.
+    expect(await page.evaluate(() => [...document.querySelectorAll('a[href]')]
+      .filter((a) => /wejscie|odsylacz|perplexity/.test(a.getAttribute('href'))).length)).toBe(0);
+
+    await wstaw(page, [['kup', '/kup-online?z=blog', { target: '_blank', rel: 'noopener nofollow' }]]);
+    const [karta] = await Promise.all([context.waitForEvent('page'), page.click('#kup')]);
+    await karta.waitForLoadState('domcontentloaded');
+    await karta.close();
+    expect(kupOnline).toHaveLength(1);
+    expect(parametry(kupOnline[0])).toEqual({ z: 'blog', odsylacz: 'www.perplexity.ai', wejscie: WPIS });
+    expect(kupOnline[0]).not.toMatch(/tajne|search/);
+
+    await page.locator('header a[href="/kalkulator/"]').first().click();
+    await page.waitForURL('**/kalkulator/**');
+    expect(parametry(page.url())).toEqual({ odsylacz: 'www.perplexity.ai', wejscie: WPIS });
+    // Druga strona wizyty: odsyłacz jest już nasz, wartości jadą z adresu bez zmian.
+    await page.locator('header a[href="/wniosek/"]').click();
+    await page.waitForURL('**/wniosek/**');
+    expect(parametry(page.url())).toEqual({ odsylacz: 'www.perplexity.ai', wejscie: WPIS });
+    expect(page.url()).not.toMatch(/tajne|search/);
+    // Odświeżenie i „wstecz" niczego nie zmieniają (przeglądarka zachowuje odsyłacz strony).
+    await page.reload();
+    await page.locator('header a[href="/kalkulator/"]').first().click();
+    await page.waitForURL('**/kalkulator/**');
+    expect(parametry(page.url())).toEqual({ odsylacz: 'www.perplexity.ai', wejscie: WPIS });
+
+    const [lokalne, sesyjne] = await page.evaluate(() => [Object.keys(localStorage), Object.keys(sessionStorage)]);
+    expect(lokalne.filter((k) => k !== 'ud_zgody')).toEqual([]);
+    expect(sesyjne).toEqual([]);
+    expect(await context.cookies()).toEqual([]);
+    await bezAwarii(page, bledy);
+  });
+
+  test('etap 1b: wizyta bez parametrów i z odsyłaczem z naszej strony — adresy zostają czyste', async ({ page }) => {
+    const { bledy } = await przygotuj(page);
+    await page.goto('/');
+    await page.locator('header a[href="/kalkulator/"]').first().click();
+    await page.waitForURL('**/kalkulator/');
+    expect(new URL(page.url()).search).toBe('');
+    expect(await page.evaluate(() => new URL(document.referrer).hostname === location.hostname)).toBe(true);
+    await page.locator('header a[href="/wniosek/"]').click();
+    await page.waitForURL('**/wniosek/');
+    expect(new URL(page.url()).search).toBe('');
+    // Wejście z naszej własnej domeny (odsyłacz = ten sam host) niczego nie zaczyna.
+    await page.goto(WPIS, { referer: `${new URL(page.url()).origin}/o-nas/?q=tajne` });
+    await page.locator('header a[href="/wniosek/"]').click();
+    await page.waitForURL('**/wniosek/');
+    expect(new URL(page.url()).search).toBe('');
+    await bezAwarii(page, bledy);
+  });
+
+  test('etap 1b: skopiowany adres otwarty bez odsyłacza nie niesie cudzej strony wejścia ani odsyłacza', async ({ page }) => {
+    const { bledy } = await przygotuj(page);
+    // Sam odsyłacz i strona wejścia z cudzej wizyty: nic nie jedzie dalej.
+    await page.goto('/kalkulator/?odsylacz=www.google.com&wejscie=%2Fblog%2Fcudzy%2F');
+    await page.locator('header a[href="/wniosek/"]').click();
+    await page.waitForURL('**/wniosek/');
+    expect(new URL(page.url()).search).toBe('');
+    // Z kampanią: kampania jedzie, a strona wejścia i odsyłacz liczą się od nowa (tu: brak odsyłacza).
+    await page.goto('/kalkulator/?utm_source=chatgpt.com&odsylacz=www.google.com&wejscie=%2Fblog%2Fcudzy%2F');
+    await page.locator('header a[href="/wniosek/"]').click();
+    await page.waitForURL('**/wniosek/**');
+    expect(parametry(page.url())).toEqual({ utm_source: 'chatgpt.com', wejscie: '/kalkulator/' });
+    await bezAwarii(page, bledy);
+  });
+
+  test('etap 1b: wejście z odsyłaczem na /wniosek/ → dalej jedzie odsyłacz, strony wejścia skrypt nie wpisuje', async ({ page }) => {
+    const { bledy } = await przygotuj(page);
+    await page.goto('/wniosek/', { referer: PERPLEXITY });
+    expect(await page.evaluate(() => document.referrer)).toContain('tajne');
+    await page.locator('header a[href="/kalkulator/"]').first().click();
+    await page.waitForURL('**/kalkulator/**');
+    // Adres strony z ankietą medyczną nie trafia do adresów kolejnych stron (tam działa Pixel).
+    expect(parametry(page.url())).toEqual({ odsylacz: 'www.perplexity.ai' });
     await bezAwarii(page, bledy);
   });
 
@@ -577,13 +936,14 @@ test.describe('kreator wysyła źródło', () => {
     expect(wniosek.zrodlo).toEqual({
       gad_source: '1', gad_campaignid: '22334455667',
       utm_source: 'ads', utm_medium: 'internet', utm_campaign: 'jesien26', utm_term: 'utratadochodu',
-      platne: true, zgoda_marketing: false,
+      strona_wejscia: '/', platne: true, zgoda_marketing: false,
     });
     expect(JSON.stringify(wniosek), 'identyfikator kliknięcia bez zgody').not.toContain(GCLID);
     expect(wniosek.pesel).toBe(PESEL);                         // reszta wniosku bez zmian
     expect(wniosek['cf-turnstile-response']).toBe('token-testowy');
     // Szkic źródła nie dostaje.
-    expect(JSON.stringify(szkice)).not.toMatch(/zrodlo|gclid|utm_|jesien26/);
+    expect(szkice.length, 'szkic nie został wysłany — test jest pozorny').toBeGreaterThan(0);
+    expect(JSON.stringify(szkice)).not.toMatch(/zrodlo|gclid|utm_|jesien26|wejscie|odsylacz/);
     // Przekierowanie po wysyłce idzie bez parametrów, a w sesji jest tylko znacznik wniosku.
     expect(new URL(page.url()).search).toBe('');
     expect(await page.evaluate(() => Object.keys(sessionStorage))).toEqual(['ud:wniosek']);
@@ -601,7 +961,7 @@ test.describe('kreator wysyła źródło', () => {
     const wniosek = await wyslijWniosek(page);
     expect(wniosek.zrodlo).toEqual({
       utm_source: 'ads', utm_medium: 'internet', utm_campaign: 'jesien26', utm_term: 'utratadochodu',
-      platne: true, zgoda_marketing: true, gclid: GCLID,
+      strona_wejscia: '/', platne: true, zgoda_marketing: true, gclid: GCLID,
     });
     await bezAwarii(page, bledy);
   });
@@ -613,7 +973,10 @@ test.describe('kreator wysyła źródło', () => {
     });
     await page.goto(`/wniosek/?gbraid=GB_1&utm_campaign=jesien26`);
     const wniosek = await wyslijWniosek(page);
-    expect(wniosek.zrodlo).toEqual({ utm_campaign: 'jesien26', platne: true, zgoda_marketing: true, gbraid: 'GB_1' });
+    // Wejście wprost na wniosek: kreator sam wpisuje stronę wejścia (skrypt strony jej tu nie liczy).
+    expect(wniosek.zrodlo).toEqual({
+      utm_campaign: 'jesien26', strona_wejscia: '/wniosek/', platne: true, zgoda_marketing: true, gbraid: 'GB_1',
+    });
     await bezAwarii(page, bledy);
   });
 
@@ -623,6 +986,93 @@ test.describe('kreator wysyła źródło', () => {
     const wniosek = await wyslijWniosek(page);
     expect(wniosek).not.toHaveProperty('zrodlo');
     expect(wniosek.affiliateCode).toBe('0004');
+    await bezAwarii(page, bledy);
+  });
+
+  test('etap 1b: wpis bloga z ChatGPT (utm_source) → kalkulator → wniosek ma stronę wejścia; w panelu „Asystent AI"', async ({ page }) => {
+    const { bledy, szkice } = await przygotuj(page);
+    await page.goto(`${WPIS}?utm_source=chatgpt.com`);
+    await page.locator('header a[href="/kalkulator/"]').first().click();
+    await page.waitForURL('**/kalkulator/**');
+    await page.locator('header a[href="/wniosek/"]').click();
+    await page.waitForURL('**/wniosek/**');
+    expect(parametry(page.url())).toEqual({ utm_source: 'chatgpt.com', wejscie: WPIS });
+
+    const wniosek = await wyslijWniosek(page);
+    expect(wniosek.zrodlo).toEqual({ utm_source: 'chatgpt.com', strona_wejscia: WPIS, platne: false, zgoda_marketing: false });
+    // Ta sama reguła co w panelu: lista klientów pokaże „Asystent AI: chatgpt.com".
+    const rodzaj = rodzajZrodla({ zrodlo: wniosek.zrodlo });
+    expect(rodzaj.klucz).toBe('ai');
+    expect(rodzaj.etykieta).toBe('Asystent AI: chatgpt.com');
+    expect(szkice.length).toBeGreaterThan(0);
+    expect(JSON.stringify(szkice)).not.toMatch(/zrodlo|chatgpt|wejscie|strona_wejscia|odsylacz/);
+    expect(new URL(page.url()).search).toBe('');
+    expect(await page.evaluate(() => Object.keys(sessionStorage))).toEqual(['ud:wniosek']);
+    await bezAwarii(page, bledy);
+  });
+
+  test('etap 1b: wejście z Perplexity (sam odsyłacz, bez parametrów) → we wniosku tylko host i strona wejścia', async ({ page }) => {
+    const { bledy, szkice } = await przygotuj(page);
+    await page.goto(WPIS, { referer: PERPLEXITY });
+    expect(await page.evaluate(() => document.referrer)).toContain('tajne');
+    await page.locator('header a[href="/wniosek/"]').click();
+    await page.waitForURL('**/wniosek/**');
+
+    const wniosek = await wyslijWniosek(page);
+    expect(wniosek.zrodlo).toEqual({ odsylacz: 'www.perplexity.ai', strona_wejscia: WPIS, platne: false, zgoda_marketing: false });
+    expect(rodzajZrodla({ zrodlo: wniosek.zrodlo }).klucz).toBe('ai');
+    // Pełny adres odsyłacza (ścieżka, zapytanie) nie wychodzi z przeglądarki nigdzie.
+    expect(JSON.stringify(wniosek)).not.toMatch(/tajne|perplexity\.ai\//);
+    expect(JSON.stringify(szkice)).not.toMatch(/tajne|perplexity|wejscie|odsylacz/);
+    await bezAwarii(page, bledy);
+  });
+
+  test('etap 1b: wejście wprost na /wniosek/ z odsyłaczem — całe zrodlo to host, strona wejścia i dwa znaczniki', async ({ page }) => {
+    const { bledy } = await przygotuj(page);
+    await page.goto('/wniosek/', { referer: PERPLEXITY });
+    expect(await page.evaluate(() => document.referrer)).toContain('tajne');
+    const wniosek = await wyslijWniosek(page);
+    expect(wniosek.zrodlo).toEqual({ odsylacz: 'www.perplexity.ai', strona_wejscia: '/wniosek/', platne: false, zgoda_marketing: false });
+    expect(JSON.stringify(wniosek)).not.toContain('tajne');
+    await bezAwarii(page, bledy);
+  });
+
+  test('etap 1b: wejście wprost na /wniosek/ z ChatGPT (bez odsyłacza) — strona wejścia to /wniosek/', async ({ page }) => {
+    const { bledy } = await przygotuj(page);
+    await page.goto('/wniosek/?utm_source=chatgpt.com');
+    const wniosek = await wyslijWniosek(page);
+    expect(wniosek.zrodlo).toEqual({ utm_source: 'chatgpt.com', strona_wejscia: '/wniosek/', platne: false, zgoda_marketing: false });
+    await bezAwarii(page, bledy);
+  });
+
+  test('etap 1b: skopiowany adres wniosku bez odsyłacza — cudza strona wejścia i odsyłacz nie trafiają do wniosku', async ({ page }) => {
+    const { bledy } = await przygotuj(page);
+    await page.goto('/wniosek/?odsylacz=www.google.com&wejscie=%2Fblog%2Fcudzy%2F');
+    let wniosek = await wyslijWniosek(page);
+    expect(wniosek).not.toHaveProperty('zrodlo');
+
+    await page.goto('/wniosek/?utm_source=chatgpt.com&odsylacz=www.google.com&wejscie=%2Fblog%2Fcudzy%2F');
+    wniosek = await wyslijWniosek(page);
+    expect(wniosek.zrodlo).toEqual({ utm_source: 'chatgpt.com', strona_wejscia: '/wniosek/', platne: false, zgoda_marketing: false });
+    await bezAwarii(page, bledy);
+  });
+
+  test('etap 1b: w środku wizyty wartości spoza wzorców odpadają, poprawne są sprowadzane do małych liter', async ({ page }) => {
+    const { bledy } = await przygotuj(page);
+    await page.goto('/o-nas/');
+    // Odnośnik z naszej strony (odsyłacz własny) z wartościami, których skrypt by nie wpisał.
+    await wstaw(page, [['zly', '/wniosek/?utm_source=x&wejscie=%2F%2Fevil%2F&odsylacz=a%2Fb']]);
+    await page.click('#zly');
+    await page.waitForURL('**/wniosek/**');
+    let wniosek = await wyslijWniosek(page);
+    expect(wniosek.zrodlo).toEqual({ utm_source: 'x', platne: false, zgoda_marketing: false });
+
+    await page.goto('/o-nas/');
+    await wstaw(page, [['duze', '/wniosek/?wejscie=%2FBlog%2FX%2F&odsylacz=WWW.Perplexity.AI']]);
+    await page.click('#duze');
+    await page.waitForURL('**/wniosek/**');
+    wniosek = await wyslijWniosek(page);
+    expect(wniosek.zrodlo).toEqual({ odsylacz: 'www.perplexity.ai', strona_wejscia: '/blog/x/', platne: false, zgoda_marketing: false });
     await bezAwarii(page, bledy);
   });
 

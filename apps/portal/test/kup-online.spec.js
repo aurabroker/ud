@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
-import { onRequest, CEL, zrodlo, reklama } from '../functions/kup-online/[[reszta]].js';
+import { onRequest, CEL, zrodlo, reklama, wizyta } from '../functions/kup-online/[[reszta]].js';
 import { onRequest as middleware } from '../functions/_middleware.js';
 import { KUP_ONLINE, KUP_ONLINE_MIEJSCE, KUP_ONLINE_NA_STRONIE } from '../src/lib/kupOnline.ts';
 import { FIRMA } from '../src/lib/firma.ts';
@@ -14,7 +14,9 @@ import { FIRMA } from '../src/lib/firma.ts';
  * bufora, liczą się tylko kliknięcia ludzi, a do bazy idą wyłącznie czas,
  * cel i źródło z białej listy oraz (od 20.11.2026) flaga „z reklamy”
  * z nazwą kampanii — nigdy identyfikator kliknięcia, IP ani User-Agent.
- * Sieć jest podstawiona.
+ * Od etapu 1b (09.12.2026) także strona wejścia, SAM host odsyłacza
+ * i `utm_source` — wyłącznie z parametrów adresu, które dokleił skrypt strony;
+ * nagłówek Referer żądania źródłem nie jest. Sieć jest podstawiona.
  */
 
 const PRZEGLADARKA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
@@ -84,7 +86,7 @@ test('stuknięcie w aplikacji Facebooka (bez X-Purpose) liczy się jak kliknięc
  * i `gad_campaignid` — sam identyfikator kliknięcia nie, bo tu nie znamy
  * zgody na marketing. Do Leadenhall nic z tego nie przechodzi.
  */
-const DOZWOLONE_KOLUMNY = ['cel', 'zrodlo', 'platne', 'utm_campaign', 'gad_campaignid'];
+const DOZWOLONE_KOLUMNY = ['cel', 'zrodlo', 'platne', 'utm_campaign', 'gad_campaignid', 'wejscie', 'odsylacz', 'utm_source'];
 
 test('kliknięcie z reklamy: platne, kampania i gad_campaignid w wierszu — bez gclid, IP i User-Agenta', async () => {
   const { odp, wolane } = await wejscie('/kup-online?z=wniosek&gclid=Cj0KCQiA_x-1&utm_campaign=jesien26&gad_campaignid=123'
@@ -99,11 +101,14 @@ test('kliknięcie z reklamy: platne, kampania i gad_campaignid w wierszu — bez
   expect(odp.headers.get('cache-control')).toBe('no-store');
   expect(odp.headers.get('x-robots-tag')).toBe('noindex, nofollow');
   expect(wolane).toHaveLength(1);
+  // Od etapu 1b `utm_source` jest zapisywane (do 09.12.2026 stało na liście zakazanych niżej):
+  // bez niego kliknięcia z ChatGPT, który odsyłacza nie wysyła, nie dałoby się odróżnić od wejścia bezpośredniego.
   expect(wolane[0].cialo).toEqual({
-    cel: 'leadenhall', zrodlo: 'wniosek', platne: true, utm_campaign: 'jesien26', gad_campaignid: '123',
+    cel: 'leadenhall', zrodlo: 'wniosek', platne: true, utm_campaign: 'jesien26', gad_campaignid: '123', utm_source: 'ads',
   });
   const zapis = JSON.stringify(wolane[0].cialo);
-  for (const zakazane of ['Cj0KCQiA_x-1', 'GB1', 'WB1', '203.0.113.7', 'Mozilla', 'gclid', 'gbraid', 'wbraid', 'ads']) {
+  // Nagłówek Referer żądania (tu: nasza strona z gclid w adresie) nie trafia do wiersza w żadnej postaci.
+  for (const zakazane of ['Cj0KCQiA_x-1', 'GB1', 'WB1', '203.0.113.7', 'Mozilla', 'gclid', 'gbraid', 'wbraid', 'utratadochodu.pl', 'odsylacz', 'wejscie']) {
     expect(zapis, `w wierszu jest ${zakazane}`).not.toContain(zakazane);
   }
   for (const klucz of Object.keys(wolane[0].cialo)) expect(DOZWOLONE_KOLUMNY).toContain(klucz);
@@ -127,13 +132,17 @@ test('kliknięcie z reklamy: niepoprawna kampania pominięta, reszta zapisana', 
     // Kampania bez identyfikatora kliknięcia (Safari go wycina) — reklama według tej samej reguły co
     // „Google Ads" w panelu: utm_source ads/google przy utm_medium cpc/internet/paid.
     ['/kup-online?z=wniosek&utm_source=ads&utm_medium=internet&utm_campaign=UD_2026',
-      { zrodlo: 'wniosek', platne: true, utm_campaign: 'UD_2026' }],
-    ['/kup-online?utm_source=%20Google%20&utm_medium=CPC', { zrodlo: 'bezposrednio', platne: true }],
-    ['/kup-online?utm_source=ads&utm_medium=paid', { zrodlo: 'bezposrednio', platne: true }],
-    ['/kup-online?utm_source=ads&utm_medium=organic', { zrodlo: 'bezposrednio', platne: false }],
-    ['/kup-online?utm_source=bing&utm_medium=cpc', { zrodlo: 'bezposrednio', platne: false }],
-    ['/kup-online?utm_source=ads', { zrodlo: 'bezposrednio', platne: false }],
-    [`/kup-online?utm_source=ads&utm_medium=${'c'.repeat(101)}`, { zrodlo: 'bezposrednio', platne: false }],
+      { zrodlo: 'wniosek', platne: true, utm_campaign: 'UD_2026', utm_source: 'ads' }],
+    // `utm_source` idzie do wiersza po trim, z zachowaną wielkością liter (jak utm_campaign).
+    ['/kup-online?utm_source=%20Google%20&utm_medium=CPC', { zrodlo: 'bezposrednio', platne: true, utm_source: 'Google' }],
+    ['/kup-online?utm_source=ads&utm_medium=paid', { zrodlo: 'bezposrednio', platne: true, utm_source: 'ads' }],
+    ['/kup-online?utm_source=ads&utm_medium=organic', { zrodlo: 'bezposrednio', platne: false, utm_source: 'ads' }],
+    ['/kup-online?utm_source=bing&utm_medium=cpc', { zrodlo: 'bezposrednio', platne: false, utm_source: 'bing' }],
+    ['/kup-online?utm_source=ads', { zrodlo: 'bezposrednio', platne: false, utm_source: 'ads' }],
+    [`/kup-online?utm_source=ads&utm_medium=${'c'.repeat(101)}`, { zrodlo: 'bezposrednio', platne: false, utm_source: 'ads' }],
+    [`/kup-online?utm_source=${'s'.repeat(101)}`, { zrodlo: 'bezposrednio', platne: false }],
+    ['/kup-online?utm_source=a%09b', { zrodlo: 'bezposrednio', platne: false }],
+    ['/kup-online?utm_source=%20', { zrodlo: 'bezposrednio', platne: false }],
   ];
   for (const [adres, wiersz] of przypadki) {
     const { odp, wolane } = await wejscie(adres);
@@ -155,6 +164,63 @@ test('bez parametrów reklamy: platne false i żadnych kluczy kampanii', async (
 test('reklama() nie rzuca — licznik nie może zatrzymać przekierowania', () => {
   for (const zle of [null, undefined, {}, { get() { throw new Error('x'); } }]) {
     expect(reklama(zle)).toEqual({ platne: false });
+    expect(wizyta(zle)).toEqual({});
+  }
+});
+
+/**
+ * Etap 1b (09.12.2026): skrypt strony dokleja do odnośnika /kup-online stronę
+ * wejścia i host odsyłacza (`wejscie`, `odsylacz`). Funkcja zapisuje je razem
+ * z `utm_source` — po tych samych regułach co pakiet (zgodność: zrodlo.spec.js).
+ */
+test('strona wejścia i odsyłacz: do wiersza idą tylko wartości z adresu, po normalizacji; link Leadenhall bez zmian', async () => {
+  const przypadki = [
+    ['/kup-online?z=blog&odsylacz=www.perplexity.ai&wejscie=%2Fblog%2Fx%2F',
+      { zrodlo: 'blog', platne: false, wejscie: '/blog/x/', odsylacz: 'www.perplexity.ai' }],
+    ['/kup-online?z=wniosek&utm_source=chatgpt.com&wejscie=%2Fblog%2Fx%2F',
+      { zrodlo: 'wniosek', platne: false, wejscie: '/blog/x/', utm_source: 'chatgpt.com' }],
+    ['/kup-online?gclid=abc&utm_campaign=jesien26&odsylacz=www.google.com&wejscie=%2F',
+      { zrodlo: 'bezposrednio', platne: true, utm_campaign: 'jesien26', wejscie: '/', odsylacz: 'www.google.com' }],
+    // Małe litery i trim — jak w pakiecie; aplikacja Google na Androidzie to nazwa pakietu, nie domena.
+    ['/kup-online?odsylacz=%20WWW.Perplexity.AI%20&wejscie=%20%2FBlog%2FX%2F%20',
+      { zrodlo: 'bezposrednio', platne: false, wejscie: '/blog/x/', odsylacz: 'www.perplexity.ai' }],
+    ['/kup-online?odsylacz=com.google.android.googlequicksearchbox',
+      { zrodlo: 'bezposrednio', platne: false, odsylacz: 'com.google.android.googlequicksearchbox' }],
+    [`/kup-online?wejscie=%2F${'a'.repeat(150)}&odsylacz=${'a'.repeat(100)}`,
+      { zrodlo: 'bezposrednio', platne: false, wejscie: `/${'a'.repeat(150)}`, odsylacz: 'a'.repeat(100) }],
+    // Pierwsze wystąpienie, jak przy pozostałych parametrach.
+    ['/kup-online?wejscie=%2Fa%2F&wejscie=%2Fb%2F', { zrodlo: 'bezposrednio', platne: false, wejscie: '/a/' }],
+    // Poza wzorcem — pominięte, reszta wiersza zapisana.
+    [`/kup-online?wejscie=%2F${'a'.repeat(151)}&odsylacz=${'a'.repeat(101)}`, { zrodlo: 'bezposrednio', platne: false }],
+    ['/kup-online?wejscie=%2F%2Fevil.example%2F', { zrodlo: 'bezposrednio', platne: false }],
+    ['/kup-online?wejscie=%2Fa%2F%2Fb%2F', { zrodlo: 'bezposrednio', platne: false }],
+    ['/kup-online?wejscie=blog%2Fx%2F', { zrodlo: 'bezposrednio', platne: false }],
+    ['/kup-online?wejscie=%2Fa.pdf', { zrodlo: 'bezposrednio', platne: false }],
+    ['/kup-online?wejscie=%2Fa%3Fgclid%3Dabc', { zrodlo: 'bezposrednio', platne: false }],
+    ['/kup-online?wejscie=https%3A%2F%2Futratadochodu.pl%2F', { zrodlo: 'bezposrednio', platne: false }],
+    ['/kup-online?wejscie=&odsylacz=', { zrodlo: 'bezposrednio', platne: false }],
+    ['/kup-online?odsylacz=https%3A%2F%2Fwww.perplexity.ai%2Fsearch%3Fq%3Dtajne', { zrodlo: 'bezposrednio', platne: false }],
+    ['/kup-online?odsylacz=www.perplexity.ai%2Fsearch', { zrodlo: 'bezposrednio', platne: false }],
+    ['/kup-online?odsylacz=x.pl%3A8443', { zrodlo: 'bezposrednio', platne: false }],
+    ['/kup-online?odsylacz=jan%40x.pl', { zrodlo: 'bezposrednio', platne: false }],
+    ["/kup-online?odsylacz=x.pl';drop%20table", { zrodlo: 'bezposrednio', platne: false }],
+  ];
+  for (const [adres, wiersz] of przypadki) {
+    const { odp, wolane } = await wejscie(adres);
+    expect(odp.status, adres).toBe(302);
+    expect(odp.headers.get('location'), adres).toBe(CEL);
+    expect(odp.headers.get('cache-control'), adres).toBe('no-store');
+    expect(wolane.map((w) => w.cialo), adres).toEqual([{ cel: 'leadenhall', ...wiersz }]);
+    expect(JSON.stringify(wolane[0].cialo), adres).not.toMatch(/tajne|\/search|gclid/);
+    for (const klucz of Object.keys(wolane[0].cialo)) expect(DOZWOLONE_KOLUMNY, adres).toContain(klucz);
+  }
+});
+
+test('nagłówek Referer żądania nie jest źródłem: bez parametrów w adresie wiersz nie ma strony wejścia ani odsyłacza', async () => {
+  for (const referer of ['https://www.perplexity.ai/search?q=tajne', 'https://utratadochodu.pl/blog/x/?q=tajne', 'https://chatgpt.com/']) {
+    const { odp, wolane } = await wejscie('/kup-online?z=blog', { naglowki: { 'user-agent': PRZEGLADARKA, referer } });
+    expect(odp.headers.get('location')).toBe(CEL);
+    expect(wolane.map((w) => w.cialo), referer).toEqual([{ cel: 'leadenhall', zrodlo: 'blog', platne: false }]);
   }
 });
 
@@ -258,6 +324,87 @@ test('ponowienie tylko przy PGRST204: inny błąd 400 i porażka drugiego zapisu
   expect(r.odp.status).toBe(302);
   expect(r.wolane.map((w) => w.adres)).toEqual([TABELA, TABELA, BLEDY]);
   expect(r.wolane[2].cialo.message).toBe('Kliknięcie nie zapisane: HTTP 503');
+});
+
+/**
+ * Etap 1b: zapis schodzi po stopniach. Portal bywa wdrożony przed migracją
+ * (etap 1: pięć dni), a strona wejścia i odsyłacz są przy większości kliknięć —
+ * ani baza bez nowych kolumn, ani rozjazd naszej reguły z CHECK-iem nie może
+ * zatrzymać licznika.
+ */
+const Z_WIZYTA = '/kup-online?z=blog&gclid=abc&utm_campaign=jesien26&utm_source=ads&odsylacz=www.perplexity.ai&wejscie=%2Fblog%2Fx%2F';
+const PELNY = {
+  cel: 'leadenhall', zrodlo: 'blog', platne: true, utm_campaign: 'jesien26',
+  wejscie: '/blog/x/', odsylacz: 'www.perplexity.ai', utm_source: 'ads',
+};
+const BEZ_WIZYTY = { cel: 'leadenhall', zrodlo: 'blog', platne: true, utm_campaign: 'jesien26' };
+const odmowa = (kod, status = 400) => () => new Response(JSON.stringify({ code: kod, message: 'x' }), {
+  status, headers: { 'Content-Type': 'application/json' },
+});
+/** Sieć, która na kolejne zapisy do ud_klikniecia odpowiada kolejnymi pozycjami listy (potem 201). */
+const kolejno = (...odpowiedzi) => {
+  let i = 0;
+  return (url) => (url === TABELA && i < odpowiedzi.length ? odpowiedzi[i++]() : new Response(null, { status: 201 }));
+};
+
+test('baza po migracji 1b: jeden zapis pełnym wierszem', async () => {
+  const { wolane } = await wejscie(Z_WIZYTA);
+  expect(wolane.map((w) => w.adres)).toEqual([TABELA]);
+  expect(wolane[0].cialo).toEqual(PELNY);
+});
+
+test('baza bez kolumn etapu 1b (PGRST204): drugi zapis bez strony wejścia, odsyłacza i utm_source — bez wpisu w ud_errors', async () => {
+  const { odp, wolane } = await wejscie(Z_WIZYTA, { siec: kolejno(BRAK_KOLUMNY) });
+  expect(odp.status).toBe(302);
+  expect(odp.headers.get('location')).toBe(CEL);
+  expect(wolane.map((w) => w.adres)).toEqual([TABELA, TABELA]);
+  expect(wolane[0].cialo).toEqual(PELNY);
+  // Kolumny etapu 1 zostają: „z reklamy" liczy się dalej.
+  expect(wolane[1].cialo).toEqual(BEZ_WIZYTY);
+});
+
+test('baza sprzed obu migracji: trzeci zapis samym celem i źródłem — bez wpisu w ud_errors', async () => {
+  const { wolane } = await wejscie(Z_WIZYTA, { siec: kolejno(BRAK_KOLUMNY, BRAK_KOLUMNY) });
+  expect(wolane.map((w) => w.adres)).toEqual([TABELA, TABELA, TABELA]);
+  expect(wolane.map((w) => w.cialo)).toEqual([PELNY, BEZ_WIZYTY, { cel: 'leadenhall', zrodlo: 'blog' }]);
+});
+
+test('CHECK odrzuca wiersz ze stroną wejścia: kliknięcie zapisane bez niej, a rozjazd reguł widać w ud_errors', async () => {
+  let r = await wejscie(Z_WIZYTA, { siec: kolejno(odmowa('23514')) });
+  expect(r.odp.headers.get('location')).toBe(CEL);
+  expect(r.wolane.map((w) => w.adres)).toEqual([TABELA, TABELA, BLEDY]);
+  expect(r.wolane[1].cialo).toEqual(BEZ_WIZYTY);
+  expect(r.wolane[2].cialo).toEqual({
+    source: 'kup-online', level: 'error', message: 'Kliknięcie zapisane bez strony wejścia i odsyłacza: HTTP 400 (23514)',
+  });
+  // 400 bez JSON-a: też próbujemy bez nowych kolumn, też zostaje ślad.
+  r = await wejscie(Z_WIZYTA, { siec: kolejno(() => new Response('<html>', { status: 400 })) });
+  expect(r.wolane.map((w) => w.adres)).toEqual([TABELA, TABELA, BLEDY]);
+  expect(r.wolane[2].cialo.message).toBe('Kliknięcie zapisane bez strony wejścia i odsyłacza: HTTP 400');
+  // Ślad nie niesie wartości z adresu (te wpisuje odwiedzający).
+  expect(JSON.stringify(r.wolane[2].cialo)).not.toMatch(/perplexity|blog|jesien26/);
+});
+
+test('stopnie zapisu nie ukrywają awarii: drugi zapis też odrzucony, 5xx i brak odpowiedzi idą do ud_errors', async () => {
+  // Wiersz bez nowych kolumn też łamie CHECK — to już nie jest sprawa etapu 1b.
+  let r = await wejscie(Z_WIZYTA, { siec: kolejno(odmowa('23514'), odmowa('23514')) });
+  expect(r.wolane.map((w) => w.adres)).toEqual([TABELA, TABELA, BLEDY]);
+  expect(r.wolane[2].cialo.message).toBe('Kliknięcie nie zapisane: HTTP 400');
+  // Brak kolumn 1b, a potem awaria: ślad ze statusem drugiego zapisu.
+  r = await wejscie(Z_WIZYTA, { siec: kolejno(BRAK_KOLUMNY, () => new Response('awaria', { status: 503 })) });
+  expect(r.wolane.map((w) => w.adres)).toEqual([TABELA, TABELA, BLEDY]);
+  expect(r.wolane[2].cialo.message).toBe('Kliknięcie nie zapisane: HTTP 503');
+  // 5xx, 401 i 404 na pierwszym zapisie to nie odmowa wiersza — bez ponowienia.
+  for (const status of [500, 503, 401, 404]) {
+    r = await wejscie(Z_WIZYTA, { siec: kolejno(() => new Response('{}', { status })) });
+    expect(r.wolane.map((w) => w.adres), String(status)).toEqual([TABELA, BLEDY]);
+    expect(r.wolane[1].cialo.message, String(status)).toBe(`Kliknięcie nie zapisane: HTTP ${status}`);
+  }
+  // Zerwane połączenie: też bez ponowienia (kliknięcie mogło się zapisać).
+  r = await wejscie(Z_WIZYTA, { siec: kolejno(() => { throw new TypeError('fetch failed'); }) });
+  expect(r.odp.status).toBe(302);
+  expect(r.wolane.map((w) => w.adres)).toEqual([TABELA, BLEDY]);
+  expect(r.wolane[1].cialo.message).toBe('Kliknięcie nie zapisane: fetch failed');
 });
 
 test('przekierowanie nie czeka na zapis w bazie', async () => {

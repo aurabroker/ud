@@ -290,14 +290,25 @@
   /**
    * Źródło wizyty (UTM-y, gad_*, flaga „płatne”, a gclid tylko przy zgodzie na
    * marketing) z adresu strony — public/zrodlo.js niesie je w adresie od
-   * strony wejścia. Zgodę czytamy w chwili wysyłki, bo klient mógł ją dać albo
-   * cofnąć w trakcie. Cokolwiek tu pęknie, wniosek idzie bez źródła:
-   * źródło nigdy nie może zatrzymać wniosku. Do szkicu nie idzie.
+   * strony wejścia. Od etapu 1b także strona wejścia i SAM HOST odsyłacza:
+   * w środku wizyty przyjeżdżają w adresie, a gdy klient wszedł prosto na
+   * wniosek, pakiet liczy je na miejscu z kontekstu tej strony (ta sama reguła
+   * co w skrypcie strony — paryWizyty w @ud/wniosek). Pełny document.referrer
+   * istnieje tylko jako argument tego wywołania: do ciała żądania trafia z
+   * niego wyłącznie nazwa hosta.
+   *
+   * Zgodę czytamy w chwili wysyłki, bo klient mógł ją dać albo cofnąć
+   * w trakcie. Cokolwiek tu pęknie, wniosek idzie bez źródła: źródło nigdy nie
+   * może zatrzymać wniosku. Do szkicu nie idzie.
    */
   function zrodloWizyty() {
     try {
       const zgoda = window.UDCookies?.stan?.()?.marketing === true;
-      return zrodloZAdresu(window.location.search, zgoda);
+      return zrodloZAdresu(window.location.search, zgoda, {
+        sciezka: window.location.pathname,
+        odsylacz: document.referrer,
+        host: window.location.hostname,
+      });
     } catch {
       return {};
     }

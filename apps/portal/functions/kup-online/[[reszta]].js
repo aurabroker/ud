@@ -21,8 +21,8 @@
  * robotów i podglądów linków (komunikatory pobierają adres, gdy ktoś go
  * wkleja) ani wejść na podglądzie `*.pages.dev`. Zapis idzie w tle
  * (`waitUntil`) — przekierowanie nigdy na niego nie czeka. Bez IP, User-Agenta
- * i ciasteczek: w bazie jest tylko czas, cel i źródło (tabela `ud_klikniecia`,
- * migracja `20261111101126_klikniecia.sql`).
+ * i ciasteczek: w bazie jest czas, cel i źródło (tabela `ud_klikniecia`,
+ * migracja `20261111101126_klikniecia.sql`) oraz to, co opisują akapity niżej.
  *
  * Od 20.11.2026 także: czy wejście przyszło z reklamy. Klient z kampanii
  * Google Ads może kupić online i nie złożyć wniosku — wtedy nie ma go ani
@@ -42,6 +42,16 @@
  * `20261120100000_klikniecia_zrodlo_reklamy.sql`; zgodność pilnuje
  * test/zrodlo.spec.js. Parametry kampanii do Leadenhall NIE przechodzą —
  * przekierowanie idzie na CEL bez zmian.
+ *
+ * Od etapu 1b (09.12.2026) także: skąd klient przyszedł. Skrypt strony dokleja
+ * do odnośnika dwa parametry wizyty, a tu zapisujemy z ZAPYTANIA trzy rzeczy:
+ * `wejscie` (ścieżka pierwszej strony wizyty), `odsylacz` (SAM HOST strony,
+ * z której klient przyszedł — policzony w przeglądarce; nagłówka Referer tego
+ * żądania nie czytamy, to nasza własna strona z pełnym adresem) i `utm_source`
+ * (bez niego kliknięć z ChatGPT, który oznacza się przez utm_source i odsyłacza
+ * nie podaje, nie dałoby się nazwać). Rodzaj źródła liczy panel, nie funkcja.
+ * Reguły wartości to kopia `wartoscWizyty` z pakietu i CHECK-ów migracji
+ * `…_klikniecia_wejscie_odsylacz.sql`.
  *
  * Zmienne (te same, co w functions/owu): SUPABASE_SERVICE_ROLE_KEY — bez niej
  * przekierowanie działa, tylko nic się nie liczy; PUBLIC_SUPABASE_URL —
@@ -120,6 +130,45 @@ export function reklama(parametry) {
   }
 }
 
+/*
+ * Wizyta (etap 1b) — kopia wartoscWizyty z packages/wniosek/src/zrodlo.js:
+ * trim, małe litery, wzorzec. `wejscie` bez „//" („//host" jako adres względny
+ * wskazuje obcy serwer, a panel robi z tej wartości odnośnik).
+ */
+const ODSYLACZ = /^[a-z0-9.-]{1,100}$/;
+const WEJSCIE = /^\/[a-z0-9/_-]{0,150}$/;
+/** Kolumny z migracji etapu 1b — baza sprzed niej ich nie zna. */
+const KOLUMNY_WIZYTY = ['wejscie', 'odsylacz', 'utm_source'];
+
+function wartoscWizyty(klucz, surowa) {
+  if (typeof surowa !== 'string') return null;
+  const v = surowa.trim().toLowerCase();
+  if (klucz === 'odsylacz') return ODSYLACZ.test(v) ? v : null;
+  if (klucz === 'wejscie') return WEJSCIE.test(v) && !v.includes('//') ? v : null;
+  return null;
+}
+
+/**
+ * Część wiersza `ud_klikniecia` o wizycie: `wejscie`, `odsylacz`, `utm_source` —
+ * każdy klucz tylko przy poprawnej wartości, wyłącznie z zapytania. Nie rzuca.
+ * @param {URLSearchParams} parametry
+ * @returns {{ wejscie?: string, odsylacz?: string, utm_source?: string }}
+ */
+export function wizyta(parametry) {
+  try {
+    const wynik = {};
+    const wejscie = wartoscWizyty('wejscie', parametry.get('wejscie'));
+    if (wejscie !== null) wynik.wejscie = wejscie;
+    const odsylacz = wartoscWizyty('odsylacz', parametry.get('odsylacz'));
+    if (odsylacz !== null) wynik.odsylacz = odsylacz;
+    const utmSource = poprawnaWartosc(parametry, 'utm_source');
+    if (utmSource !== null) wynik.utm_source = utmSource;
+    return wynik;
+  } catch {
+    return {};
+  }
+}
+
 /**
  * Roboty, podglądy linków i narzędzia. Komunikatory (WhatsApp, Messenger,
  * Slack, Telegram) pobierają adres, gdy ktoś go tylko wkleja — to nie jest
@@ -140,17 +189,19 @@ export function czlowiek(request) {
 }
 
 /**
- * PostgREST nie zna którejś kolumny z ciała (PGRST204) — tak odpowiada baza
- * sprzed migracji 20261120100000 na `platne`, `utm_campaign`, `gad_campaignid`.
+ * Kod błędu z odpowiedzi 400 PostgREST albo '' (inny status, brak JSON-a).
+ * PGRST204 = baza nie zna którejś kolumny z ciała — tak odpowiada baza sprzed
+ * migracji; 23514 = wartość odrzucona przez CHECK tabeli.
  */
-async function brakKolumny(odp) {
-  if (odp.status !== 400) return false;
+async function kodOdmowy(odp) {
+  if (odp.status !== 400) return '';
   try {
-    return (await odp.json())?.code === 'PGRST204';
+    return String((await odp.json())?.code ?? '');
   } catch {
-    return false;
+    return '';
   }
 }
+const BRAK_KOLUMNY = 'PGRST204';
 
 async function zapisz(env, wiersz) {
   const klucz = env?.SUPABASE_SERVICE_ROLE_KEY;
@@ -165,29 +216,49 @@ async function zapisz(env, wiersz) {
   const wstaw = (w) => fetch(`${url}/rest/v1/ud_klikniecia`, {
     method: 'POST', headers: naglowki, body: JSON.stringify(w), signal: AbortSignal.timeout(CZAS_MS),
   });
+  const zglos = (tresc) => fetch(`${url}/rest/v1/ud_errors`, {
+    method: 'POST',
+    headers: naglowki,
+    body: JSON.stringify({ source: 'kup-online', level: 'error', message: tresc }),
+    signal: AbortSignal.timeout(CZAS_MS),
+  }).catch(() => {});
+
   let powod;
   try {
+    // Zapis schodzi po stopniach, bo push wdraża portal od razu, a migracje
+    // bywają później (etap 1: pięć dni). Baza odrzuca wtedy CAŁY wiersz:
+    //   1. pełny wiersz;
+    //   2. (tylko gdy niesie kolumny etapu 1b) ten sam wiersz bez nich — po
+    //      KAŻDEJ odmowie 400. Po etapie 1b strona wejścia i odsyłacz są przy
+    //      większości kliknięć, więc ani baza sprzed migracji, ani rozjazd
+    //      naszej reguły z CHECK-iem nie może zatrzymać licznika;
+    //   3. sam cel i źródło — wyłącznie gdy baza nie zna kolumny (PGRST204),
+    //      jak od etapu 1 (takie wiersze mają `platne` NULL = „sprzed pomiaru").
+    // Brak kolumny nie zostawia wpisu w ud_errors (byłby jeden na kliknięcie,
+    // a w panelu i tak to widać). Odmowa z innego powodu — zostawia, także gdy
+    // stopień 2 się udał: kliknięcie jest policzone, a rozjazd reguł widoczny.
+    const maWizyte = KOLUMNY_WIZYTY.some((k) => k in wiersz);
     let odp = await wstaw(wiersz);
-    // Portal wyszedł przed migracją 20261120100000 (push wdraża go od razu, jak
-    // panel v.0.70 przed koszem ofert): baza nie zna nowych kolumn i odrzuca
-    // CAŁY wiersz. Wtedy jeszcze raz samym celem i źródłem, jak przed zmianą —
-    // licznik liczy dalej, ginie tylko informacja o reklamie (po migracji takie
-    // wiersze mają `platne` NULL = „sprzed pomiaru", panel nie udaje zer).
-    // Bez wpisu w ud_errors: byłby jeden na każde kliknięcie, a brak kolumny
-    // „z reklamy" w panelu i tak to widać.
-    if (await brakKolumny(odp)) odp = await wstaw({ cel: wiersz.cel, zrodlo: wiersz.zrodlo });
-    if (odp.ok) return;
+    let kod = await kodOdmowy(odp);
+    let uwaga = null;
+    if (maWizyte && odp.status === 400) {
+      if (kod !== BRAK_KOLUMNY) uwaga = `HTTP 400${kod ? ` (${kod})` : ''}`;
+      const bezWizyty = { ...wiersz };
+      for (const k of KOLUMNY_WIZYTY) delete bezWizyty[k];
+      odp = await wstaw(bezWizyty);
+      kod = await kodOdmowy(odp);
+    }
+    if (kod === BRAK_KOLUMNY) odp = await wstaw({ cel: wiersz.cel, zrodlo: wiersz.zrodlo });
+    if (odp.ok) {
+      if (uwaga) await zglos(`Kliknięcie zapisane bez strony wejścia i odsyłacza: ${uwaga}`);
+      return;
+    }
     powod = `HTTP ${odp.status}`;
   } catch (e) {
     powod = e?.name === 'TimeoutError' ? 'brak odpowiedzi' : String(e?.message ?? e);
   }
   // Licznik, który po cichu przestaje liczyć, wygląda jak brak zainteresowania.
-  await fetch(`${url}/rest/v1/ud_errors`, {
-    method: 'POST',
-    headers: naglowki,
-    body: JSON.stringify({ source: 'kup-online', level: 'error', message: `Kliknięcie nie zapisane: ${powod}` }),
-    signal: AbortSignal.timeout(CZAS_MS),
-  }).catch(() => {});
+  await zglos(`Kliknięcie nie zapisane: ${powod}`);
 }
 
 const tekst = (tresc, status, dodatkowe = {}) => new Response(tresc, {
@@ -207,6 +278,7 @@ export async function onRequest({ request, params, env, waitUntil }) {
   if (czlowiek(request) && !adres.hostname.endsWith('.pages.dev')) {
     const zapis = zapisz(env, {
       cel: 'leadenhall', zrodlo: zrodlo(adres.searchParams.get('z')), ...reklama(adres.searchParams),
+      ...wizyta(adres.searchParams),
     });
     if (typeof waitUntil === 'function') waitUntil(zapis);
   }

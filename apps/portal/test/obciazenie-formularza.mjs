@@ -18,6 +18,8 @@
  *      klient, gdy nie działa". Formularz, który po błędzie zostaje z
  *      zablokowanym przyciskiem albo gubi wypełnione dane, jest stracony tak
  *      samo jak formularz, który się nie wyświetla.
+ *      C2–C4 to udana wysyłka: znacznik konwersji (C2), szkic, który nie
+ *      działa (C3), i wejście ze źródłem leada w adresie (C4, od 09.12.2026).
  *   D. Obciążenie funkcji brzegowej — równoległe żądania z niepoprawnym
  *      tokenem Turnstile.
  *
@@ -467,6 +469,73 @@ console.log('\nC3. Funkcja szkicu nie działa — czy wniosek mimo to przechodzi
     zapisz('C3', nazwa, ok, opis);
     await page.close();
   }
+}
+
+// ── C4. Wejście ze źródłem nie może zatrzymać wniosku ────────────────────────
+//
+// Od etapu 1b (09.12.2026) skrypt strony niesie w adresie nie tylko parametry
+// kampanii, ale też stronę wejścia i host odsyłacza, a kreator wpisuje je do
+// wniosku. To dodatek do pomiaru: klient, który przyszedł z odpowiedzi
+// asystenta AI albo z reklamy, ma przejść kreator dokładnie tak jak każdy —
+// jedno żądanie do form-submit, podziękowanie bez parametrów w adresie,
+// znacznik konwersji i ani jednego błędu skryptu (awaria.js pokazałby okienko).
+console.log('\nC4. Wejście ze źródłem (kampania, strona wejścia, odsyłacz) — czy wniosek przechodzi jak zwykle');
+{
+  const page = await browser.newPage();
+  const bledy = [];
+  const wnioski = [];
+  page.on('pageerror', (e) => bledy.push(String(e?.message ?? e)));
+  await page.addInitScript(() => {
+    window.turnstile = { render: () => 'widget-testowy', getResponse: () => 'token-testowy', reset() {} };
+  });
+  await page.route('**/functions/v1/wniosek-szkic', (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: '{"status":"success","id":"11111111-1111-4111-8111-111111111111"}',
+  }));
+  await page.route('**/functions/v1/form-submit', (route) => {
+    try { wnioski.push(route.request().postDataJSON()); } catch { wnioski.push(null); }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"success"}' });
+  });
+
+  let ok = false;
+  let opis = 'nie doszedł do wysyłki';
+  // Wejście na stronę główną jak z odpowiedzi asystenta: kampania w adresie, obcy odsyłacz z zapytaniem.
+  await page.goto(`http://localhost:${PORT}/?utm_source=chatgpt.com&utm_campaign=brama`, {
+    waitUntil: 'domcontentloaded', referer: 'https://www.perplexity.ai/search/x?q=tajne',
+  });
+  await page.locator('header a[href="/wniosek/"]').first().click();
+  await page.waitForURL('**/wniosek/**', { timeout: 8000 }).catch(() => {});
+  const adresWniosku = page.url();
+
+  if (adresWniosku.includes('/wniosek/') && await przejdzKreator(page)) {
+    await page.getByRole('button', { name: /Wyślij wniosek|Wysyłam/ }).click();
+    await page.waitForURL('**/podziekowanie/', { timeout: 8000 }).catch(() => {});
+
+    const u = new URL(page.url());
+    const naPodziekowaniu = u.pathname === '/podziekowanie/' && u.search === '';
+    const znacznik = await page.evaluate(() => {
+      try { return sessionStorage.getItem('ud:wniosek'); } catch { return null; }
+    });
+    const okienko = await page.locator('#ud-awaria').count();
+    const zrodlo = wnioski[0]?.zrodlo;
+    // Dowód, że scenariusz coś mierzy: źródło faktycznie doszło do kreatora.
+    const zrodloJest = zrodlo?.utm_source === 'chatgpt.com' && zrodlo?.strona_wejscia === '/'
+      && zrodlo?.odsylacz === 'www.perplexity.ai';
+    const bezPelnegoOdsylacza = !/tajne/.test(JSON.stringify(wnioski)) && !/tajne/.test(adresWniosku);
+
+    ok = naPodziekowaniu && !!znacznik && wnioski.length === 1 && zrodloJest && bezPelnegoOdsylacza
+      && bledy.length === 0 && okienko === 0;
+    opis = `wniosek ${wnioski.length}×`
+      + (naPodziekowaniu ? ', podziękowanie bez parametrów ✓' : `, ZŁY ADRES po wysyłce: ${u.pathname}${u.search}`)
+      + (znacznik ? ', znacznik konwersji ✓' : ', BRAK ZNACZNIKA konwersji')
+      + (zrodloJest ? ', źródło we wniosku ✓' : `, BRAK ŹRÓDŁA we wniosku (${JSON.stringify(zrodlo ?? null)})`)
+      + (bezPelnegoOdsylacza ? '' : ', PEŁNY ADRES ODSYŁACZA wyszedł z przeglądarki')
+      + (bledy.length ? `, BŁĘDY SKRYPTU: ${bledy.join(' | ').slice(0, 200)}` : ', bez błędów skryptu ✓')
+      + (okienko ? ', OKIENKO AWARII' : '');
+  } else if (!adresWniosku.includes('/wniosek/')) {
+    opis = `kliknięcie w nagłówku nie doprowadziło do wniosku (${adresWniosku})`;
+  }
+  zapisz('C4', 'wniosek z wejścia ze źródłem przechodzi i niesie stronę wejścia', ok, opis);
+  await page.close();
 }
 
 await browser.close();
