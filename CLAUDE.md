@@ -1420,11 +1420,19 @@ Etap 1b zapisuje przy wniosku i przy kliknięciu „Kup online" **stronę wejśc
 (ścieżkę pierwszej strony wizyty) i **sam host odsyłacza**. Plan z odstępstwami
 i ograniczeniami: `PLAN-STRONA-WEJSCIA.md`.
 
-**Stan na 09.12.2026: na gałęzi `claude/strona-wejscia-1b`, NIE wdrożone.**
-Migracje nie są zastosowane, na gałąź produkcyjną nic nie poszło — czeka na
-„wypychaj" właściciela i jego decyzję, czy przed akceptacją prawnika, czy po
-(krok 0 wdrożenia niżej). Zdania do polityki prywatności i klauzuli są
-w raporcie z 09.12.2026 — **nie publikuj ich bez akceptacji prawnika**.
+**Stan na 10.12.2026: WDROŻONE po „wypychaj" właściciela** („wszystko mamy
+zaakceptowane przez prawnika, możesz wypychać"). Migracje poszły przez MCP
+bez potwierdzania (nie mają `DROP`) jako wersje `20261210092009` i
+`20261210092048` — pliki w repo noszą te same nazwy. Sprawdzone na
+produkcji: trzy kolumny `ud_klikniecia` (`text`, bez wartości domyślnej)
+z trzema CHECK-ami, treść obu funkcji = repozytorium (md5 `d40e9f5e…`
+i `a4e01956…`), wykonanie tylko `service_role`, suma kliknięć
+z `ud_klikniecia_wejscia` równa `ud_klikniecia_tabela`, sumy wniosków
+i sprzedaży w tablicy `strony` równe sumom w `grupy` (87 i 8). Potem push
+portalu i panelu v.0.81. **Zdania do polityki prywatności i klauzuli o stronie
+wejścia i domenie odsyłacza (raport z 10.12.2026) nie są opublikowane** —
+właściciel dostał je dopiero w tym raporcie, więc na stronę idą po
+potwierdzeniu, że prawnik widział to brzmienie.
 
 | Gdzie | Nazwa | Wartość |
 |---|---|---|
@@ -1459,7 +1467,7 @@ Reguła żyje w `paryWizyty()` w `packages/wniosek/src/zrodlo.js`;
 `/kup-online` — `wizyta()` (czyta wyłącznie parametry adresu). Zgodność kopii
 sprawdza `test/zrodlo.spec.js` na **pełnym iloczynie** wspólnej tabeli
 (`packages/wniosek/test/przypadki-wizyty.js`: zapytania × odsyłacze × ścieżki
-× hosty, 134 tys. wierszy) — rozjazd wychodzi tam, gdzie adres spotyka się
+× hosty, ponad 200 tys. wierszy) — rozjazd wychodzi tam, gdzie adres spotyka się
 z odsyłaczem, nie w pojedynczych wartościach.
 
 #### Decyzje, których nie „upraszczaj"
@@ -1493,6 +1501,20 @@ z odsyłaczem, nie w pojedynczych wartościach.
   braku `window.UD_TAGI`; test porównuje ją z `analityka.ts`.
 - **Zakaz `//` w `wejscie`** — `//host` jako adres względny wskazuje obcy
   serwer, a panel robi z tej wartości odnośnik.
+- **Kropki końcowe hosta schodzą przed porównaniem** (`bezKropki()` w obu
+  kopiach): `utratadochodu.pl.` to ten sam host, a `intranet.` nie może
+  przejść warunku „host ma kropkę". Nazwa pakietu z `android-app://` idzie
+  małymi literami (`com.Slack` → `com.slack`) — parser adresów sam jej nie
+  zmienia.
+- **Odnośnik do własnej domeny w treści wpisu nie może mieć `noreferrer` ani
+  adresu `http://`.** Edytor CMS-a wstawia `href="http://utratadochodu.pl"
+  target="_blank" rel="noopener noreferrer nofollow"`: skrypt takiego adresu
+  nie dekoruje (inne pochodzenie), a `noreferrer` zeruje odsyłacz następnej
+  strony — środek wizyty wygląda jak nowe wejście i klient z odpowiedzi
+  asystenta gubi stronę wejścia. `normalizuj()` w `src/lib/artykuly.ts` robi
+  z niego adres względny bez `noreferrer` (`noopener`, `target`, `nofollow`
+  zostają); plik treści w repo zostaje równy bazie. `zrodlo.spec.js` skanuje
+  cały build: żaden `<a>` do naszej domeny z `noreferrer` ani `http://`.
 - **Panel i SQL statystyk walidują obie wartości CO DO ZNAKU** — bez `trim`
   i bez zmiany wielkości liter. `form_data` da się podrobić; normalizacja po
   jednej stronie dałaby temu samemu klientowi inny rodzaj na liście niż
@@ -1519,7 +1541,11 @@ domena albo jej subdomena — `evil-chatgpt.com` asystentem nie jest. Asystenci
 są sprawdzani **przed** wyszukiwarkami (`gemini.google.com`), a wyszukiwarka
 to tylko host wyszukiwania: Google wyłącznie `google.<tld>` i `www.`,
 `mail.google.com`, `mail.yahoo.com` i `poczta.wp.pl` to „Inne". Nowy asystent
-= jeden wpis w tabeli i przypadek w `scripts/test-zrodlo.mjs`.
+= jeden wpis w tabeli i przypadek w `scripts/test-zrodlo.mjs`. `utm_source`
+i `utm_medium` idą do reguły przez `doPorownania()` — liczone jak w SQL
+statystyk (spacje z brzegów, małe litery, 100 znaków, dopiero potem pełny
+`trim`; „İ" jak `lower()` w Postgresie). Bez tego „GEMİNİ" albo sto
+tabulatorów przed „ads" dawały inny rodzaj na liście niż w Statystykach.
 
 **„Asystent AI" to dolna granica.** Aplikacje, które nie podają odsyłacza
 ani oznaczenia (Gemini i Claude na telefonie, poczta, komunikatory), zostają
@@ -1537,6 +1563,29 @@ Odnośnik strony wejścia daje wyłącznie `adresWejscia()` — stały początek
 `https://utratadochodu.pl` sklejony ze zwalidowaną ścieżką, nigdy parser
 adresów z wartością z bazy i nigdy dla `/kup-online`, `/pobierz/`, `/owu/`,
 `/media/`. Widoczność bez zmian (agent — swoje).
+
+Rzeczy, które łatwo „poprawić" na gorsze:
+
+- **Rodzaj liczy się przy odczycie, nie przy zapisie.** Wnioski sprzed etapu
+  1b z `utm_source=chatgpt.com` zmieniają się w panelu z „Inne: chatgpt.com"
+  na „Asystent AI: chatgpt.com" w chwili wdrożenia v.0.81 — w bazie nic się
+  nie zmienia.
+- **Lista klientów nie dostaje strony wejścia ani odsyłacza w danych strony**
+  (wycinane w `listaKlientow`): strona wejścia bywa wpisem o chorobie, a lista
+  stoi obok wszystkich nazwisk. Obie wartości widać tylko na karcie klienta;
+  karta dostaje `form_data` przez `doPrzegladarki()` — bez identyfikatorów
+  kliknięcia i bez niezwalidowanych `odsylacz` / `strona_wejscia`.
+- `utm_source` „chatgpt", „claude", „copilot" (bez domeny) to „Inne: …" —
+  tabela jest zamknięta i wynik stoi wprost w teście.
+- Panel czyta z wniosku wyłącznie `zrodlo.strona_wejscia`; `wejscie` to nazwa
+  parametru adresu i kolumny `ud_klikniecia`, nie pola wniosku.
+- `ud_klikniecia_wejscia` grupuje po surowym odsyłaczu i `lower(utm_source)`
+  i nie ma końcowego `ORDER BY` — panel skleja wiersze, które po regule
+  wyglądają tak samo, i sortuje sam (`wejsciaKlikniec` w `klikniecia.js`).
+- Blok „Asystent AI" w „Stronach wejścia" stoi zawsze, także pusty; pozostałe
+  rodzaje tylko wtedy, gdy mają choć jedną stronę. Strony liczone są
+  WYŁĄCZNIE z tablicy `strony` funkcji SQL — bez odejmowania od wierszy
+  rodzajów (obie tablice są cięte limitem osobno).
 
 #### Skutki uboczne i ograniczenia
 
@@ -1590,9 +1639,22 @@ w przeglądarce, ciało wniosku), `test/kup-online.spec.js` (wiersz, stopnie
 zapisu), `test/wniosek-granice.spec.js` (prawdziwy `form-submit` →
 `form_data.zrodlo`), brama — scenariusz **C4**; panel `pnpm test:zrodlo`,
 `test:klikniecia` (z SQL), `test:leady-sql`, `test:leady-api`,
-`klienci*.spec.js`, `statystyki.spec.js`, `niedokonczone.spec.js`. Skrypt
-strony i funkcja `/kup-online` przeszły testy mutacyjne (17 i 11 celowych
-usterek, wszystkie czerwone).
+`klienci*.spec.js`, `statystyki.spec.js`, `statystyki-polisa.spec.js`,
+`niedokonczone.spec.js`.
+
+Przed wdrożeniem dwa niezależne przeglądy (10.12.2026). Portal: bez wycieku
+pełnego odsyłacza, bez wyjątku w skrypcie w 28 wrogich środowiskach, zero
+różnic między skryptem a pakietem na 3 mln przypadków spoza tabeli; trzy
+usterki naprawione (odnośniki własne z `noreferrer`, kropka końcowa, luki
+tabeli przypadków). Panel: zbiór „Google Ads" bez zmian wobec v.0.80 na
+800 tys. wejść, żadnej poluzowanej asercji; jedna drobna usterka
+(`doPorownania`) i dwie luki testów domknięte. Testy mutacyjne po poprawkach:
+skrypt strony 21/21, pakiet 10/10, funkcja `/kup-online` 11/11 czerwonych;
+panel 50 mutacji — 45 czerwonych, 3 równoważne, 2 luki zamknięte testem.
+**Mutując `public/zrodlo.js`, wyłącz test „ładuje go każda strona…"**
+(`--grep-invert`): porównuje plik z `dist`, więc pada przy każdej zmianie
+i udaje, że mutacja została wykryta — tak wyszedł fałszywy wynik 17/17
+z 09.12.
 
 ## Asystentka AI (ElevenLabs) — zbudowana, NIE na stronie (od 11.11.2026)
 
