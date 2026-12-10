@@ -1429,7 +1429,19 @@ z trzema CHECK-ami, treść obu funkcji = repozytorium (md5 `d40e9f5e…`
 i `a4e01956…`), wykonanie tylko `service_role`, suma kliknięć
 z `ud_klikniecia_wejscia` równa `ud_klikniecia_tabela`, sumy wniosków
 i sprzedaży w tablicy `strony` równe sumom w `grupy` (87 i 8). Potem push
-portalu i panelu v.0.81. **Zdania do polityki prywatności i klauzuli o stronie
+`30e1ca6` — portal i panel v.0.81. Na żywej stronie (10.12.2026): manifest
+z nowym commitem, `/zrodlo.js` równy repozytorium, IndexNow `zgloszono`
+(jeden zmieniony wpis), `sprawdz-wdrozenie.sh` 34 × OK i znany brak rekordu
+`www`; próbne kliknięcie `/kup-online` zapisało wiersz z `wejscie`, `odsylacz`
+i `utm_source` (wiersz testowy usunięty), zero wpisów w `ud_errors`;
+w Chromium wejście na wpis z odsyłaczem
+`https://www.perplexity.ai/search/x?q=tajne` → kalkulator → wniosek: adresy
+niosą `odsylacz=www.perplexity.ai` i `wejscie=/blog/…/`, kreator dochodzi do
+ostatniego kroku bez okienka awarii, magazyny puste (wniosku nie wysyłano).
+Panel: `/health` na `app.utratadochodu.pl` → `v.0.81`. **Nie sprawdzone:**
+prawdziwy wniosek z `form_data.zrodlo.strona_wejscia` (pierwszy przyjdzie od
+klienta) i jakie hosty podają naprawdę Gemini, Copilot i aplikacja Google na
+Androidzie. **Zdania do polityki prywatności i klauzuli o stronie
 wejścia i domenie odsyłacza (raport z 10.12.2026) nie są opublikowane** —
 właściciel dostał je dopiero w tym raporcie, więc na stronę idą po
 potwierdzeniu, że prawnik widział to brzmienie.
@@ -1605,7 +1617,15 @@ Rzeczy, które łatwo „poprawić" na gorsze:
 - `ud_klikniecia` nie ma retencji; `form_data.zrodlo` żyje tak długo jak
   klient w kartotece.
 
-#### Wdrożenie — kolejność (dopiero po „wypychaj")
+#### Wdrożenie — kolejność (wykonane 10.12.2026)
+
+**Wdrożenie produkcyjne czeka w kolejce za podglądem.** Ten sam commit
+wypchnięty najpierw na gałąź roboczą, a zaraz potem na produkcyjną, Pages
+buduje dwa razy, po kolei: przez 3–5 minut statusy commita na GitHubie
+pokazują „Deployed successfully" (to podgląd gałęzi roboczej), a domena
+i `utratadochodu.pages.dev` dalej podają stary commit. Co naprawdę stoi na
+produkcji, mówi `curl -s https://utratadochodu.pl/indexnow.json | jq .commit`
+(portal) i `/health` panelu (`version`) — nie statusy commita.
 
 0. **Decyzja właściciela: przed akceptacją prawnika czy po.** Etap 1 zbierał
    źródło od części wnioskodawców (ci z parametrami kampanii); 1b zbiera je
