@@ -664,6 +664,13 @@ try {
       // SQL przycina utm_source do 100 znaków — panel robi z surową wartością to samo, zanim szuka asystenta.
       ['utm_source 103 znaki, pierwsze 100 kończy się domeną asystenta', { utm_source: `${'a'.repeat(88)}.chatgpt.comzzz` }],
       ['utm_source 101 znaków: po przycięciu domena asystenta jest ucięta', { utm_source: `${'b'.repeat(89)}.chatgpt.com`, utm_campaign: 'x' }],
+      // Przegląd z 10.12.2026: lower() w Postgresie robi z „İ" (U+0130) zwykłe „i", JS — „i" z kropką składaną;
+      // SQL zdejmuje z brzegów same spacje i tnie do 100 znaków PRZED pełnym trim po stronie panelu.
+      ['utm_source asystenta z wielkim İ', { utm_source: 'GEMİNİ' }],
+      ['reklama: utm_medium z wielkim İ', { utm_source: 'ads', utm_medium: 'İNTERNET' }],
+      ['utm_source ponad 100 znaków z tabulatorem na początku (asystent ucięty w SQL)', { utm_source: `\t${'c'.repeat(88)}.chatgpt.com` }],
+      ['utm_source: sto tabulatorów i ads', { utm_source: `${'\t'.repeat(100)}ads`, utm_medium: 'cpc' }],
+      ['utm_medium: sto nowych linii i cpc', { utm_source: 'ads', utm_medium: `${'\n'.repeat(100)}cpc` }],
       ['strona wielkimi literami', { odsylacz: 'www.google.com', strona_wejscia: '/Blog/X/' }],
       ['strona ze spacją z przodu', { odsylacz: 'www.google.com', strona_wejscia: ' /blog/x/' }],
       ['strona ze spacją z tyłu', { odsylacz: 'www.google.com', strona_wejscia: '/blog/x/ ' }],

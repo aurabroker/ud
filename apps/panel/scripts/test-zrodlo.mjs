@@ -733,6 +733,19 @@ test('strony wejścia: „Asystent AI" pierwszy i zawsze; pozostałe rodzaje tyl
     [['ai', 0], ['wyszukiwarka', 1]]);
 });
 
+test('strony wejścia: do kolejności liczą się sprzedaże — strona z samymi sprzedażami wchodzi do dziesiątki, a nie do „pozostałych"', () => {
+  // Polisa sprzedana z wniosku z innego okresu: 0 wniosków w okresie, 30 sprzedaży. Przy rankingu po samych
+  // wnioskach wylądowałaby za dwunastoma stronami z pięcioma wnioskami, w „pozostałych".
+  const wiele = Array.from({ length: 12 }, (_, i) => s({ odsylacz: 'chatgpt.com', strona_wejscia: `/blog/w${String(i).padStart(2, '0')}/` }, { wnioski: 5 }));
+  const b = blok(zrodlaWStatystykach([], [
+    ...wiele,
+    s({ odsylacz: 'chatgpt.com', strona_wejscia: '/blog/same-sprzedaze/' }, { sprzedaze: 30, z_danymi: 30, skladka_roczna_suma: 90000, prowizja_suma: 9000 }),
+  ]), 'ai');
+  assert.deepEqual([b.wiersze[0].typ, b.wiersze[0].etykieta, b.wiersze[0].wnioski, b.wiersze[0].sprzedaze], ['strona', '/blog/same-sprzedaze/', 0, 30]);
+  assert.equal(b.wiersze.filter((w) => w.typ === 'strona').length, STRON_NA_RODZAJ);
+  assert.deepEqual(b.wiersze.filter((w) => w.typ === 'pozostale').map((w) => [w.stron, w.wnioski, w.sprzedaze]), [[3, 15, 0]]);
+});
+
 test(`strony wejścia: najwyżej ${STRON_NA_RODZAJ} stron po (wnioski + sprzedaże), remis po ścieżce; potem „pozostałe strony", potem „bez strony wejścia"`, () => {
   const wiele = Array.from({ length: 13 }, (_, i) => s({ odsylacz: 'chatgpt.com', strona_wejscia: `/blog/s${String(i).padStart(2, '0')}/` }, { wnioski: 20 - i }));
   const wynik = zrodlaWStatystykach([], [

@@ -177,6 +177,21 @@ export const jestObiektem = (v) => v !== null && typeof v === 'object' && !Array
 /** Napis po `trim()`, albo '' dla wszystkiego, co napisem nie jest. @param {unknown} v */
 const napis = (v) => (typeof v === 'string' ? v.trim() : '');
 
+/**
+ * Wartość utm_source / utm_medium DO PORÓWNAŃ — liczona tak samo jak w SQL
+ * statystyk (`left(nullif(lower(btrim(x)), ''), 100)`): z brzegów schodzą same
+ * spacje, potem małe litery, potem pierwsze 100 znaków; pełny `trim` dopiero na
+ * końcu. „İ" (U+0130) zamieniamy sami — `lower()` w Postgresie robi z niego
+ * zwykłe „i", a `toLowerCase()` „i" z kropką składaną. Inna kolejność albo
+ * inne małe litery dawały temu samemu klientowi inny rodzaj na liście niż
+ * w Statystykach (przegląd z 10.12.2026: „GEMİNİ", sto tabulatorów przed „ads").
+ * Etykieta „Inne: …" dalej bierze się z `napis()`.
+ * @param {unknown} v
+ */
+const doPorownania = (v) => (typeof v === 'string'
+  ? Array.from(v.replace(/^ +| +$/g, '').replace(/\u0130/g, 'i').toLowerCase()).slice(0, MAKS_KLUCZA).join('').trim()
+  : '');
+
 /** Skraca do `max` znaków (po punktach kodowych — emoji nie rozpada się na pół). @param {string} s @param {number} max */
 const skroc = (s, max) => {
   const znaki = Array.from(s);
@@ -222,16 +237,13 @@ const asystentZHosta = (host) => ASYSTENCI.find((a) => hostPasuje(host, a));
 
 /**
  * Asystent z utm_source: dokładna wartość z tabeli, początek z tabeli albo
- * utm_source w postaci hosta asystenta. Na wartości po `trim`, małymi literami
- * i przyciętej do 100 znaków — tak samo przycina utm_source SQL statystyk, więc
- * lista (surowa wartość) i Statystyki (wartość z bazy) widzą to samo. (Jedyna
- * różnica: SQL zdejmuje z brzegów same spacje, `trim` — każdy biały znak;
- * rozjechać się mogłaby tylko wartość dłuższa niż 100 znaków z tabulatorem albo
- * nową linią na początku, a portal takiej nie zapisze.)
- * @param {string} utm  utm_source po `trim`
+ * utm_source w postaci hosta asystenta. Na wartości z `doPorownania()` —
+ * liczonej jak w SQL statystyk, więc lista (surowa wartość) i Statystyki
+ * (wartość z bazy) widzą to samo.
+ * @param {unknown} utm  surowe zrodlo.utm_source
  */
 function asystentZUtm(utm) {
-  const u = Array.from(utm.toLowerCase()).slice(0, MAKS_KLUCZA).join('');
+  const u = doPorownania(utm);
   if (!u) return undefined;
   return ASYSTENCI.find((a) => (a.utm ?? []).includes(u) || (a.utmOd ?? []).some((p) => u.startsWith(p)))
     ?? (WZORZEC_ODSYLACZA.test(u) ? asystentZHosta(u.replace(/\.+$/, '')) : undefined);
@@ -251,12 +263,15 @@ function asystentZUtm(utm) {
 function rozpoznaj(klient) {
   const z = zrodloZ(klient);
   const obiekt = jestObiektem(z);
-  const zrodlo = obiekt ? napis(z.utm_source) : '';
-  const medium = obiekt ? napis(z.utm_medium) : '';
+  // Do reguły idą wartości liczone jak w SQL (doPorownania); `zrodlo` to napis do etykiety „Inne: …"
+  // i jest pusty wtedy, gdy SQL też uznałby utm_source za pusty.
+  const zrodloK = obiekt ? doPorownania(z.utm_source) : '';
+  const zrodlo = zrodloK ? napis(z.utm_source) : '';
+  const medium = obiekt ? doPorownania(z.utm_medium) : '';
 
   // a) Google Ads — zbiór wejść bez zmian od etapu 1 (licznik /kup-online liczy `platne` tą samą regułą).
   if (obiekt && (z.platne === true
-      || (ZRODLA_REKLAMY.has(zrodlo.toLowerCase()) && MEDIA_REKLAMY.has(medium.toLowerCase())))) {
+      || (ZRODLA_REKLAMY.has(zrodloK) && MEDIA_REKLAMY.has(medium)))) {
     return { klucz: 'ads', etykieta: ETYKIETY_ZRODLA.ads, typ: null, nazwa: '' };
   }
   // b) link agenta
@@ -271,7 +286,7 @@ function rozpoznaj(klient) {
   const asystentHosta = host ? asystentZHosta(host) : undefined;
 
   if (zrodlo) {
-    const asystentUtm = asystentZUtm(zrodlo);
+    const asystentUtm = asystentZUtm(z.utm_source);
     // d) inny utm_source
     if (!asystentUtm) return { klucz: 'inne', etykieta: `Inne: ${skroc(zrodlo, MAKS_ETYKIETY)}`, typ: 'utm_source', nazwa: zrodlo };
     // c) utm_source asystenta — chyba że jest poprawny odsyłacz SPOZA asystentów: wtedy

@@ -175,3 +175,30 @@ test('„Dane sprzedaży": kwoty ponownie z polisy wgranej wcześniej — bez op
   await expect(dialog).toHaveCount(0);
   expect(await sql(request, `select skladka_roczna || '/' || skladka_mies from public.ud_leady where id = '${jerzy}'`)).toBe('2760.00/230.00');
 });
+
+
+// Przegląd z 10.12.2026: testy sekcji „Według źródła" renderują stronę po stronie serwera, a SSR nie wykrywa
+// zdublowanych kluczy {#each}. W przeglądarce dwa podwiersze o tej samej nazwie (utm_source=facebook.com
+// i odsyłacz www.facebook.com → „facebook.com") przy kluczu bez typu wywracają CAŁĄ stronę (each_key_duplicate).
+test('według źródła w przeglądarce: utm_source i odsyłacz o tej samej nazwie to dwa podwiersze, strona stoi', async ({ page, request }) => {
+  const bledy = [];
+  page.on('pageerror', (e) => bledy.push(String(e?.message ?? e)));
+  const z = (nazwa, zrodlo) => `update public.ud_clients set form_data = '${JSON.stringify({ zrodlo: { platne: false, zgoda_marketing: false, ...zrodlo } })}'
+     where full_name = '${nazwa}';`;
+  await sql(request, [
+    z('Anna Kowalska', { utm_source: 'facebook.com' }),
+    z('Dariusz Wójcik', { odsylacz: 'www.facebook.com', strona_wejscia: '/kalkulator/' }),
+    z('Henryk Sikora', { odsylacz: 'facebook.com', strona_wejscia: '/' }),
+  ].join('\n'));
+  expect(Number(await sql(request, `select count(*) from public.ud_clients where form_data -> 'zrodlo' is not null`))).toBe(3);
+
+  await statystyki(page, 'adm');
+  const pod = page.locator('section[data-zrodla] tr[data-zrodlo-pod="inne"]');
+  await expect(pod).toHaveCount(2);
+  await expect(pod.locator('th')).toHaveText([/^odsyłacz:\s+facebook\.com$/, /^utm_source:\s+facebook\.com$/]);
+  await expect(page.locator('section[data-zrodla] tr[data-zrodlo="inne"] > *').nth(1)).toHaveText('3');
+  // Strona żyje: druga sekcja i nagłówek też się narysowały, bez błędu skryptu.
+  await expect(page.locator('section[data-strony-wejscia]')).toBeVisible();
+  await expect(page.getByRole('button', { name: '+ Dodaj polisę' })).toBeVisible();
+  expect(bledy).toEqual([]);
+});
