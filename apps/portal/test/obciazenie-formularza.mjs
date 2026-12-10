@@ -502,6 +502,9 @@ console.log('\nC4. Wejście ze źródłem (kampania, strona wejścia, odsyłacz)
   await page.goto(`http://localhost:${PORT}/?utm_source=chatgpt.com&utm_campaign=brama`, {
     waitUntil: 'domcontentloaded', referer: 'https://www.perplexity.ai/search/x?q=tajne',
   });
+  // Warunek wstępny: przeglądarka naprawdę podała stronie pełny odsyłacz. Bez tego
+  // „pełny adres nie wyszedł" byłoby prawdą także wtedy, gdy nie było czego wynieść.
+  const odsylaczStrony = await page.evaluate(() => document.referrer).catch(() => '');
   await page.locator('header a[href="/wniosek/"]').first().click();
   await page.waitForURL('**/wniosek/**', { timeout: 8000 }).catch(() => {});
   const adresWniosku = page.url();
@@ -520,7 +523,8 @@ console.log('\nC4. Wejście ze źródłem (kampania, strona wejścia, odsyłacz)
     // Dowód, że scenariusz coś mierzy: źródło faktycznie doszło do kreatora.
     const zrodloJest = zrodlo?.utm_source === 'chatgpt.com' && zrodlo?.strona_wejscia === '/'
       && zrodlo?.odsylacz === 'www.perplexity.ai';
-    const bezPelnegoOdsylacza = !/tajne/.test(JSON.stringify(wnioski)) && !/tajne/.test(adresWniosku);
+    const bezPelnegoOdsylacza = /tajne/.test(odsylaczStrony)
+      && !/tajne/.test(JSON.stringify(wnioski)) && !/tajne/.test(adresWniosku);
 
     ok = naPodziekowaniu && !!znacznik && wnioski.length === 1 && zrodloJest && bezPelnegoOdsylacza
       && bledy.length === 0 && okienko === 0;
@@ -528,7 +532,9 @@ console.log('\nC4. Wejście ze źródłem (kampania, strona wejścia, odsyłacz)
       + (naPodziekowaniu ? ', podziękowanie bez parametrów ✓' : `, ZŁY ADRES po wysyłce: ${u.pathname}${u.search}`)
       + (znacznik ? ', znacznik konwersji ✓' : ', BRAK ZNACZNIKA konwersji')
       + (zrodloJest ? ', źródło we wniosku ✓' : `, BRAK ŹRÓDŁA we wniosku (${JSON.stringify(zrodlo ?? null)})`)
-      + (bezPelnegoOdsylacza ? '' : ', PEŁNY ADRES ODSYŁACZA wyszedł z przeglądarki')
+      + (bezPelnegoOdsylacza ? '' : (/tajne/.test(odsylaczStrony)
+        ? ', PEŁNY ADRES ODSYŁACZA wyszedł z przeglądarki'
+        : ', przeglądarka nie podała stronie pełnego odsyłacza — scenariusz niczego nie mierzy'))
       + (bledy.length ? `, BŁĘDY SKRYPTU: ${bledy.join(' | ').slice(0, 200)}` : ', bez błędów skryptu ✓')
       + (okienko ? ', OKIENKO AWARII' : '');
   } else if (!adresWniosku.includes('/wniosek/')) {

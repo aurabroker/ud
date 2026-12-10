@@ -567,6 +567,44 @@ test.describe('public/zrodlo.js poza przeglądarką', () => {
     expect(kod.trim().startsWith('(function () {')).toBe(true);
   });
 
+  test('żaden odnośnik do naszej domeny nie ma rel=noreferrer ani adresu http:// (zgubiłby źródło wizyty)', () => {
+    // noreferrer zeruje document.referrer następnej strony, a http:// ma inne pochodzenie niż strona
+    // (skrypt takiego odnośnika nie dekoruje). Skan całego builda, nie tylko wpisów.
+    const pliki = [];
+    const zbierz = (katalog) => {
+      for (const w of readdirSync(katalog, { withFileTypes: true })) {
+        if (w.isDirectory()) zbierz(`${katalog}/${w.name}`);
+        else if (w.name.endsWith('.html')) pliki.push(`${katalog}/${w.name}`);
+      }
+    };
+    zbierz('dist');
+    expect(pliki.length).toBeGreaterThan(200);
+    const nasz = /^(?:https?:)?\/\/(?:www\.)?utratadochodu\.pl(?=[/?#]|$)/i;
+    const zle = [];
+    let wlasnych = 0;
+    for (const plik of pliki) {
+      for (const [a] of readFileSync(plik, 'utf8').matchAll(/<a\s[^>]*>/g)) {
+        const href = a.match(/\shref="([^"]*)"/)?.[1];
+        if (href === undefined) continue;
+        const wlasny = nasz.test(href) || /^\/(?!\/)/.test(href);
+        if (!wlasny) continue;
+        wlasnych += 1;
+        if (/\srel="[^"]*\bnoreferrer\b/i.test(a) || /^http:/i.test(href)) zle.push(`${plik}: ${a}`);
+      }
+    }
+    expect(wlasnych, 'skan nie znalazł odnośników wewnętrznych — test jest pozorny').toBeGreaterThan(5000);
+    expect(zle).toEqual([]);
+    // Wpis, od którego się zaczęło: trzy odnośniki z treści są względne, w nowej karcie, bez noreferrer.
+    const wpis = readFileSync(`dist/blog/${WPIS_Z_ODNOSNIKIEM}/index.html`, 'utf8');
+    const zTresci = [...wpis.matchAll(/<a\s[^>]*target="_blank"[^>]*>/g)].map((m) => m[0]).filter((a) => /\shref="\/"/.test(a));
+    expect(zTresci).toHaveLength(3);
+    for (const a of zTresci) expect(a).toMatch(/\srel="noopener nofollow"/);
+    // Odnośniki wychodzące w nowej karcie dalej mają noopener (i noreferrer, gdy redakcja nie podała rel).
+    const obce = [...readFileSync(`dist/blog/${WPIS_Z_ODNOSNIKIEM}/index.html`, 'utf8').matchAll(/<a\s[^>]*target="_blank"[^>]*>/g)]
+      .map((m) => m[0]).filter((a) => /\shref="https?:\/\/(?!(?:www\.)?utratadochodu\.pl)/.test(a));
+    for (const a of obce) expect(a, a).toMatch(/\srel="[^"]*\bnoopener\b/);
+  });
+
   test('ładuje go każda strona, zaraz po zgody.js, z defer; statyk poza funkcjami', () => {
     const html = readFileSync('dist/index.html', 'utf8');
     expect(html).toMatch(/<script src="\/zgody\.js"><\/script><script src="\/zrodlo\.js" defer><\/script>/);
@@ -590,6 +628,8 @@ const ATRAPA_TURNSTILE = 'window.turnstile={render:function(){return "w1"},getRe
   + 'reset:function(){},remove:function(){}};window.onloadTurnstileCallback&&window.onloadTurnstileCallback();';
 const ID_SZKICU = '22222222-2222-4222-8222-222222222222';
 const PESEL = '90010112349';
+/** Wpis, w którego treści redakcja wstawiła odnośniki do naszej domeny (http://, nowa karta, rel=noreferrer). */
+const WPIS_Z_ODNOSNIKIEM = 'chron-swoj-dochod-niezaleznie-od-losu-poznaj-utratadochodupl';
 /** Ścieżka najnowszego wpisu bloga — strona, na którą trafia się z odpowiedzi asystenta. */
 const WPIS = `/blog/${JSON.parse(readFileSync('src/dane/artykuly.json', 'utf8')).artykuly[0].slug}/`;
 
@@ -801,6 +841,29 @@ test.describe('w przeglądarce', () => {
     expect(lokalne.filter((k) => k !== 'ud_zgody')).toEqual([]);
     expect(sesyjne).toEqual([]);
     expect(await context.cookies()).toEqual([]);
+    await bezAwarii(page, bledy);
+  });
+
+  test('etap 1b: odnośnik do własnej domeny w treści wpisu (nowa karta) nie gubi źródła wizyty', async ({ page, context }) => {
+    // Edytor CMS-a wstawia własne odnośniki jako http://utratadochodu.pl z target=_blank i rel=noreferrer.
+    // normalizuj() robi z nich adres względny bez noreferrer — inaczej nowa karta ma pusty odsyłacz,
+    // środek wizyty wygląda jak nowe wejście i klient z odpowiedzi asystenta gubi stronę wejścia.
+    const { bledy } = await przygotuj(page);
+    const sciezka = `/blog/${WPIS_Z_ODNOSNIKIEM}/`;
+    await page.goto(`${sciezka}?utm_source=chatgpt.com`, { referer: PERPLEXITY });
+    const odnosnik = page.locator('main article a[target="_blank"][href="/"]').first();
+    await expect(odnosnik, 'wpis nie ma już odnośnika do strony głównej w nowej karcie — wybierz inny wpis').toHaveCount(1);
+    expect(await odnosnik.getAttribute('rel')).not.toMatch(/noreferrer/);
+    const [karta] = await Promise.all([context.waitForEvent('page'), odnosnik.click()]);
+    await karta.waitForLoadState('domcontentloaded');
+    expect(new URL(karta.url()).pathname).toBe('/');
+    expect(parametry(karta.url())).toEqual({ utm_source: 'chatgpt.com', odsylacz: 'www.perplexity.ai', wejscie: sciezka });
+    // Nowa karta wie, że przyszła z naszej strony — i niesie źródło dalej bez zmian.
+    expect(await karta.evaluate(() => new URL(document.referrer).hostname === location.hostname)).toBe(true);
+    await karta.locator('header a[href="/kalkulator/"]').first().click();
+    await karta.waitForURL('**/kalkulator/**');
+    expect(parametry(karta.url())).toEqual({ utm_source: 'chatgpt.com', odsylacz: 'www.perplexity.ai', wejscie: sciezka });
+    await karta.close();
     await bezAwarii(page, bledy);
   });
 

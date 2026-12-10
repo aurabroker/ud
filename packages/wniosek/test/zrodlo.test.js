@@ -228,6 +228,18 @@ test('hostOdsylacza: sam host obcego odsyłacza — bez ścieżki, zapytania, po
   assert.equal(h('https://utratadochodu.pl.evil.com/'), 'utratadochodu.pl.evil.com');
   assert.equal(h('https://evil-utratadochodu.pl/'), 'evil-utratadochodu.pl');
   assert.equal(h('https://app.utratadochodu.pl/'), 'app.utratadochodu.pl', 'subdomena to inny host');
+  // Nazwa pakietu aplikacji małymi literami (parser adresów nie zmienia jej sam); kropka końcowa odpada.
+  assert.equal(h('android-app://com.Slack/'), 'com.slack');
+  assert.equal(h('android-app://jan:haslo@com.google.android.gm:99/x?token=tajne#f'), 'com.google.android.gm');
+  assert.equal(h('android-app://utratadochodu.pl/'), 'utratadochodu.pl', 'android-app nie jest odsyłaczem własnym');
+  assert.equal(h('https://www.google.com./'), 'www.google.com');
+  assert.equal(h('https://www.perplexity.ai/', 'utratadochodu.pl.'), 'www.perplexity.ai');
+  // Własny mimo kropki końcowej po którejkolwiek stronie; inne schematy z nazywalnym hostem; nazwy bez kropki z kropką końcową.
+  for (const [zle, nasz] of [['https://UtrataDochodu.pl./blog/x/', NASZ], ['https://utratadochodu.pl/a/', 'utratadochodu.pl.'],
+    ['https://www.utratadochodu.pl./', 'utratadochodu.pl.'], ['ios-app://com.apple.mobilesafari/x', NASZ], ['ftp://ftp.example.com/x', NASZ],
+    ['ws://ws.example.com/', NASZ], ['http://intranet./wiki', NASZ], ['http://localhost.:3000/', NASZ], ['https://./', NASZ]]) {
+    assert.equal(h(zle, nasz), null, zle);
+  }
   // Własny, pusty, nie-adres, inny schemat, IP, host bez kropki, host spoza wzorca — null.
   for (const zle of ['', '   ', 'https://utratadochodu.pl/a/', 'https://www.utratadochodu.pl/', 'http://UTRATADOCHODU.PL/', 'nie-adres',
     'about:blank', 'ios-app://544007664/x', 'javascript:alert(1)', 'data:text/html,x', 'file:///etc/passwd', 'mailto:a@b.pl',
@@ -246,7 +258,9 @@ test('odsylaczWlasny: tylko http(s) z naszego hosta (www. po obu stronach bez zn
   for (const [o, nasz] of [
     ['https://utratadochodu.pl/a/', NASZ], ['https://www.utratadochodu.pl/', NASZ], ['http://utratadochodu.pl/', 'www.utratadochodu.pl'],
     ['https://UTRATADOCHODU.pl/x?y=1', NASZ], ['http://127.0.0.1:4321/a/', '127.0.0.1'], ['http://localhost:4488/', 'localhost'],
+    ['https://UtrataDochodu.pl./blog/x/', NASZ], ['https://utratadochodu.pl/a/', 'utratadochodu.pl.'], ['https://www.utratadochodu.pl./', 'utratadochodu.pl.'],
   ]) assert.equal(odsylaczWlasny(o, nasz), true, o);
+  assert.equal(odsylaczWlasny('android-app://utratadochodu.pl/', NASZ), false, 'android-app nigdy nie jest własny');
   for (const [o, nasz] of [
     ['', NASZ], [PERPLEXITY, NASZ], ['https://app.utratadochodu.pl/', NASZ], ['https://utratadochodu.pl.evil.com/', NASZ],
     ['https://evil-utratadochodu.pl/', NASZ], ['android-app://utratadochodu.pl/', NASZ], ['nie-adres', NASZ],

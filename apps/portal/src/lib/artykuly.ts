@@ -62,6 +62,12 @@ export function przezMedia(adres: string | null): string | null {
   return dozwolony(plik) ? `/media/${plik}` : adres;
 }
 
+/**
+ * Bezwzględny adres naszej domeny w treści wpisu (z `www.` albo bez, http albo
+ * https) — do końca hosta. Subdomena (`app.utratadochodu.pl`) to inny serwis.
+ */
+const NASZ_ADRES = /^https?:\/\/(?:www\.)?utratadochodu\.pl(?=[/?#]|$)/i;
+
 /** Wszystkie adresy kubełka w atrybucie (`src` albo lista `srcset`). */
 const przepiszAdresy = (wartosc: string) =>
   wartosc.replace(/https:\/\/[^\s"',]+/g, (adres) => przezMedia(adres));
@@ -133,8 +139,36 @@ export function normalizuj(html: string): string {
 
   // 7. Linki wychodzące otwierane w nowej karcie muszą mieć rel — inaczej
   //    strona docelowa dostaje uchwyt do window.opener.
-  wynik = wynik.replace(/<a ([^>]*target="_blank"[^>]*)>/g, (całość, atrybuty: string) =>
-    atrybuty.includes('rel=') ? całość : `<a ${atrybuty} rel="noopener noreferrer">`);
+  //
+  //    Odnośnik do NASZEJ domeny to co innego. Edytor CMS-a wstawia go jak
+  //    każdy inny: `href="http://utratadochodu.pl" target="_blank"
+  //    rel="noopener noreferrer nofollow"`. Dwie rzeczy psują wtedy źródło
+  //    wizyty (public/zrodlo.js, etap 1b): adres bezwzględny z `http:` ma inne
+  //    pochodzenie niż strona, więc skrypt go nie dekoruje, a `noreferrer`
+  //    zeruje odsyłacz następnej strony — środek wizyty wygląda jak nowe
+  //    wejście i klient z odpowiedzi asystenta gubi stronę wejścia i odsyłacz.
+  //    Dlatego własny odnośnik staje się względny i traci `noreferrer`
+  //    (`noopener` zostaje; `target` i `nofollow` zostają jak w treści).
+  wynik = wynik.replace(/<a ([^>]*)>/g, (całość, atrybuty: string) => {
+    const href = atrybuty.match(/\bhref="([^"]*)"/)?.[1];
+    const bezwzglednyNasz = href !== undefined && NASZ_ADRES.test(href);
+    const wlasny = bezwzglednyNasz || (href !== undefined && /^\/(?!\/)/.test(href));
+    let wynikAtrybutow = atrybuty;
+    if (bezwzglednyNasz) {
+      const reszta = href.replace(NASZ_ADRES, '');
+      wynikAtrybutow = wynikAtrybutow.replace(`href="${href}"`, `href="${reszta.startsWith('/') ? reszta : `/${reszta}`}"`);
+    }
+    if (wlasny) {
+      wynikAtrybutow = wynikAtrybutow.replace(/\s*\brel="([^"]*)"/, (_, rel: string) => {
+        const zostaje = rel.split(/\s+/).filter((t) => t && t.toLowerCase() !== 'noreferrer');
+        return zostaje.length ? ` rel="${zostaje.join(' ')}"` : '';
+      }).trim();
+    }
+    if (/\btarget="_blank"/.test(wynikAtrybutow) && !/\brel=/.test(wynikAtrybutow)) {
+      wynikAtrybutow = `${wynikAtrybutow} rel="${wlasny ? 'noopener' : 'noopener noreferrer'}"`;
+    }
+    return wynikAtrybutow === atrybuty ? całość : `<a ${wynikAtrybutow}>`;
+  });
 
   // 8. Tabela o pięciu kolumnach nie mieści się na telefonie i rozpychałaby
   //    całą stronę w poziomie. Przewija się więc sama, w swoim kontenerze.

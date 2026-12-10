@@ -105,6 +105,25 @@ export const WZORCOWE = [
   ['nasz host to IP: odsyłacz własny', '?utm_source=x', 'http://127.0.0.1:4321/a/', '/kalkulator/', '127.0.0.1', undefined, [['utm_source', 'x']]],
   ['nasz host to IP: obcy odsyłacz', '', 'http://www.perplexity.ai/', '/', '127.0.0.1', undefined, [['odsylacz', 'www.perplexity.ai'], ['wejscie', '/']]],
   ['nasz host bez kropki (brama): odsyłacz własny', '?utm_source=x', 'http://localhost:4488/', '/wniosek/', 'localhost', undefined, [['utm_source', 'x']]],
+
+  // Kropka końcowa („utratadochodu.pl." to ten sam host) — po obu stronach porównania i przed testem
+  // „ma kropkę": inaczej własna domena trafia do `odsylacz`, a nazwa sieci wewnętrznej przechodzi filtr.
+  ['kropka końcowa w odsyłaczu własnym: środek wizyty', '?odsylacz=www.perplexity.ai&wejscie=%2Fblog%2Fx%2F', 'https://UtrataDochodu.pl./blog/x/',
+    '/kalkulator/', NASZ, undefined, [['odsylacz', 'www.perplexity.ai'], ['wejscie', '/blog/x/']]],
+  ['kropka końcowa w hoście strony: środek wizyty', '?odsylacz=www.perplexity.ai&wejscie=%2Fblog%2Fx%2F', 'https://utratadochodu.pl/blog/x/',
+    '/kalkulator/', 'utratadochodu.pl.', undefined, [['odsylacz', 'www.perplexity.ai'], ['wejscie', '/blog/x/']]],
+  ['kropka końcowa w obcym odsyłaczu: host bez niej', '', 'https://www.google.com./', '/blog/x/', NASZ, undefined,
+    [['odsylacz', 'www.google.com'], ['wejscie', '/blog/x/']]],
+  ['nazwa sieci wewnętrznej z kropką końcową', '', 'http://intranet./wiki?q=tajne', '/blog/x/', NASZ, undefined, []],
+  ['localhost z kropką końcową', '', 'http://localhost.:3000/', '/blog/x/', NASZ, undefined, []],
+
+  // Schematy: tylko http, https i android-app. Nazwa pakietu małymi literami; android-app nigdy nie jest „własny".
+  ['aplikacja na Androidzie: wielkie litery w nazwie pakietu', '', 'android-app://com.Slack/', '/blog/x/', NASZ, undefined,
+    [['odsylacz', 'com.slack'], ['wejscie', '/blog/x/']]],
+  ['android-app z nazwą jak nasz host to nie środek wizyty', '?odsylacz=www.google.com&wejscie=%2Fa%2F', 'android-app://utratadochodu.pl/',
+    '/blog/x/', NASZ, undefined, [['odsylacz', 'utratadochodu.pl'], ['wejscie', '/blog/x/']]],
+  ['inny schemat z nazywalnym hostem: ios-app', '', 'ios-app://com.apple.mobilesafari/x?q=tajne', '/blog/x/', NASZ, undefined, []],
+  ['inny schemat z nazywalnym hostem: ftp', '', 'ftp://ftp.example.com/pub/tajne', '/blog/x/', NASZ, undefined, []],
 ];
 
 /* ── Iloczyn: wszystko ze wszystkim (bez oczekiwań — do porównania kopii) ── */
@@ -128,6 +147,9 @@ export const ODSYLACZE = [
   'http://192.168.0.5/', 'http://intranet/', 'http://[::1]/', 'https://my_site.example.com/', 'https://xn--bcher-kva.example/',
   'https://www.google.com./', 'nie-adres', 'about:blank', 'ios-app://544007664/x', 'javascript:alert(1)', 'data:text/html,x', 'file:///etc/passwd',
   `https://${'a'.repeat(95)}.example/`, 'https://jan:haslo@www.perplexity.ai/x', '   ',
+  // Po przeglądzie z 10.12.2026: kropka końcowa i schematy z nazywalnym hostem.
+  'https://UtrataDochodu.pl./blog/x/', 'http://intranet./wiki?q=tajne', 'http://localhost.:3000/', 'https://a.b../',
+  'android-app://com.Slack/', 'android-app://utratadochodu.pl/', 'ios-app://com.apple.mobilesafari/x?q=tajne', 'ftp://ftp.example.com/pub/tajne',
 ];
 
 export const SCIEZKI = [
@@ -135,7 +157,7 @@ export const SCIEZKI = [
   '/llms.txt', '//x/', '/a//b/', `/${'a'.repeat(150)}`, `/${'a'.repeat(151)}`, '/zażółć/', '/a b/', '', 'blog/x/',
 ];
 
-export const HOSTY = [NASZ, 'www.utratadochodu.pl', '127.0.0.1', 'localhost', 'UTRATADOCHODU.PL'];
+export const HOSTY = [NASZ, 'www.utratadochodu.pl', '127.0.0.1', 'localhost', 'UTRATADOCHODU.PL', 'utratadochodu.pl.'];
 
 export const LISTY_BEZ_WEJSCIA = [undefined, BEZ_WEJSCIA];
 

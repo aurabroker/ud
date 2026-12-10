@@ -162,6 +162,8 @@ export function wartoscWizyty(klucz, surowa) {
 }
 
 const bezWww = (host) => (host.indexOf('www.') === 0 ? host.slice(4) : host);
+/** „utratadochodu.pl." to ten sam host co „utratadochodu.pl" — kropki końcowe zdejmujemy przed każdym porównaniem. */
+const bezKropki = (host) => host.replace(/\.+$/, '');
 
 /**
  * Stan odsyłacza przeglądarki względem hosta strony. `wlasny` — odsyłacz
@@ -177,12 +179,13 @@ function stanOdsylacza(odsylacz, hostStrony) {
   const BRAK = { wlasny: false, host: null };
   try {
     if (typeof odsylacz !== 'string' || odsylacz === '') return BRAK;
-    const nasz = typeof hostStrony === 'string' ? hostStrony.trim().toLowerCase() : '';
+    const nasz = typeof hostStrony === 'string' ? bezKropki(hostStrony.trim().toLowerCase()) : '';
     if (nasz === '') return BRAK;
     const u = new URL(odsylacz);
     const http = u.protocol === 'http:' || u.protocol === 'https:';
     if (!http && u.protocol !== 'android-app:') return BRAK;
-    const host = String(u.hostname).toLowerCase();
+    // Małe litery sami: przy android-app parser adresów nie rusza nazwy pakietu („com.Slack").
+    const host = bezKropki(String(u.hostname).toLowerCase());
     if (http && bezWww(host) === bezWww(nasz)) return { wlasny: true, host: null };
     // Adres IP, nazwa sieci wewnętrznej, host spoza wzorca: wejście z zewnątrz,
     // którego nie nazywamy (nic nie mówi o źródle, a mówi coś o osobie).

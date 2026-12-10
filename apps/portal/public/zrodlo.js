@@ -147,6 +147,8 @@
     };
 
     var bezWww = function (host) { return host.indexOf('www.') === 0 ? host.slice(4) : host; };
+    /* „utratadochodu.pl." to ten sam host — kropki końcowe zdejmujemy przed każdym porównaniem. */
+    var bezKropki = function (host) { return host.replace(/\.+$/, ''); };
 
     /* wlasny — odsyłacz http(s) z naszego hosta; host — nazwa hosta obcego
        odsyłacza do zapisania albo null. Pełny adres odsyłacza nie wychodzi poza
@@ -155,12 +157,12 @@
       var BRAK = { wlasny: false, host: null };
       try {
         if (typeof odsylacz !== 'string' || odsylacz === '') return BRAK;
-        var nasz = typeof hostStrony === 'string' ? hostStrony.trim().toLowerCase() : '';
+        var nasz = typeof hostStrony === 'string' ? bezKropki(hostStrony.trim().toLowerCase()) : '';
         if (nasz === '') return BRAK;
         var u = new URL(odsylacz);
         var http = u.protocol === 'http:' || u.protocol === 'https:';
         if (!http && u.protocol !== 'android-app:') return BRAK;
-        var host = String(u.hostname).toLowerCase();
+        var host = bezKropki(String(u.hostname).toLowerCase());
         if (http && bezWww(host) === bezWww(nasz)) return { wlasny: true, host: null };
         if (!ODSYLACZ.test(host) || host.indexOf('.') === -1 || !/[a-z]/.test(host)) return BRAK;
         return { wlasny: false, host: host };
