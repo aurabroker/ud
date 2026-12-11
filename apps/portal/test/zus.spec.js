@@ -91,14 +91,14 @@ test('żadna strona nie podaje starych kwot ZUS ani zdań niezgodnych z OWU', ()
 });
 
 test('okres wypłaty: „najdłużej przez 60 miesięcy" (decyzja właściciela z 21.10.2026)', () => {
-  for (const plik of ['index.md', 'kalkulator/index.md', 'lekarz/index.md', 'llms.txt', 'lekarz/llms.txt']) {
+  for (const plik of ['index.md', 'kalkulator/index.md', 'prywatne-l4/index.md', 'lekarz/index.md', 'llms.txt', 'lekarz/llms.txt']) {
     expect(readFileSync(join(DIST, plik), 'utf8'), plik).toContain(`najdłużej przez ${MIESIECY_MAX} miesięcy`);
   }
 });
 
 test('kalkulator, strona zawodu i llms.txt podają zasiłek 3 902 zł z dopiskami', () => {
   const zl = (n) => new RegExp(`${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, SPACJA)}${SPACJA}zł`);
-  for (const plik of ['kalkulator/index.md', 'lekarz/index.md', 'lekarz/llms.txt', 'llms.txt']) {
+  for (const plik of ['kalkulator/index.md', 'prywatne-l4/index.md', 'lekarz/index.md', 'lekarz/llms.txt', 'llms.txt']) {
     const tekst = readFileSync(join(DIST, plik), 'utf8');
     expect(tekst, plik).toMatch(zl(ZASILEK_JDG.duzy));
     expect(tekst, plik).toMatch(zl(ZASILEK_JDG.preferencyjny));

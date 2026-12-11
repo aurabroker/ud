@@ -1,0 +1,300 @@
+---
+/**
+ * Prywatne L4 — odpowiedź na frazę, której szukają klienci.
+ *
+ * Strona istnieje, bo „prywatne L4" to język klienta, a nie polisy: grupy haseł
+ * w Google Ads mają po 10–100 tys. wyszukiwań miesięcznie, a „ubezpieczenie od
+ * utraty dochodu" 1–10 tys. Zasada pisania: pierwsze ok. 200 znaków po H1
+ * odpowiada wprost (co to jest, dla kogo, ile kosztuje, ile wypłaca), bo
+ * indeks cytowań bierze fragment zakotwiczony w H1, a robot nie uruchamia
+ * JavaScriptu. Dlatego odpowiedź jest zwykłym HTML-em, nie wyspą Svelte.
+ *
+ * Żadnej liczby nie wpisujemy ręcznie: składka z `symuluj()`, limity z `LIMIT`,
+ * zasiłek z `zus.ts`, okresy z `OKRESY`, liczba zawodów z `@ud/zawody`.
+ * Tekst o zakupie online to `KUP_ONLINE` bez zmian (akceptacja prawnika
+ * z 12.11.2026), pod tym samym przełącznikiem `KUP_ONLINE_NA_STRONIE`.
+ */
+import Baza from '../../layouts/Baza.astro';
+import { graf, organizacja, serwis, strona, okruszki, faq } from '../../lib/seo';
+import {
+  symuluj, zl, zlZakres, LIMIT, LIMIT_CEU_ZDANIE, OPIS_KALIBRACJI,
+  MIESIECY_WYPLATY, MIESIECY_MAX, OKRESY,
+} from '../../lib/symulacja';
+import { SWIADCZENIE_MAX } from '../../lib/granice';
+import { ZASILEK_JDG, ZUS_TEKST, WYCZEKIWANIE_DOBROWOLNE_DNI, OKRES_ZASILKOWY_DNI } from '../../lib/zus';
+import { FIRMA, COVERHOLDERZY } from '../../lib/firma';
+import { GRUPY } from '../../lib/wylaczenia';
+import { KUP_ONLINE, KUP_ONLINE_NA_STRONIE } from '../../lib/kupOnline';
+import { krokiSlownie } from '@ud/wniosek/schemat';
+import { ZAWODY, kategorie, zawod, malymi, liczebnik } from '@ud/zawody';
+
+const sciezka = '/prywatne-l4/';
+/** Miejsce w liczniku kliknięć `/kup-online?z=` — białą listę przechodzi `^[a-z0-9-]{1,32}$`. */
+const ADRES_KUP_ONLINE = '/kup-online?z=prywatne-l4';
+
+/** Ten sam dochód co domyślny w kalkulatorze i na stronie głównej. */
+const DOCHOD = 18000;
+const przyklad = symuluj({ dochod: DOCHOD });
+const PRZYKLADY = [10000, DOCHOD, 30000, 50000].map((d) => ({ dochod: d, ...symuluj({ dochod: d }) }));
+
+const procentB2b = Math.round(LIMIT.b2b * 100);
+const procentEtat = Math.round(LIMIT.etat * 100);
+const skladka = zlZakres(przyklad.skladkaOd, przyklad.skladkaDo);
+const okresWyplaty = liczebnik(MIESIECY_WYPLATY, ['miesiąc', 'miesiące', 'miesięcy']);
+const okresy = `${OKRESY.slice(0, -1).join(', ')} albo ${OKRESY[OKRESY.length - 1]} miesięcy`;
+
+const tytul = 'Prywatne L4 dla JDG i B2B: co to jest, ile kosztuje i kiedy wypłaca | UtrataDochodu.pl';
+const naglowek = 'Prywatne L4 dla JDG i B2B: co to jest, ile kosztuje i kiedy wypłaca';
+const opis = `Prywatne L4 to polisa od utraty dochodu. Przy dochodzie ${zl(DOCHOD)} składka to ${skladka} `
+  + `miesięcznie, świadczenie do ${procentB2b}% dochodu. Porównanie z zasiłkiem ZUS i lista wyłączeń.`;
+
+/** Akapit pod H1. Pierwsze ok. 200 znaków odpowiada na pytanie z nagłówka. */
+const odpowiedz = 'Prywatne L4 to potoczna nazwa polisy od utraty dochodu dla przedsiębiorców na JDG '
+  + `i kontraktach B2B. Przy dochodzie ${zl(DOCHOD)} składka wynosi około ${skladka} miesięcznie, `
+  + `a polisa wypłaca do ${procentB2b}% dochodu, czyli ${zl(przyklad.swiadczenie)} miesięcznie. `
+  + `Składka dotyczy wariantu z wypłatą najdłużej przez ${okresWyplaty} i obejmuje opłatę dystrybucyjną. `
+  + `Na umowie o pracę limit wynosi ${procentEtat}%. ${LIMIT_CEU_ZDANIE}`;
+
+const czymJest = 'Polisa wypłaca miesięczne świadczenie, gdy choroba lub wypadek uniemożliwiają wykonywanie '
+  + 'zawodu. Jego wysokość wynika z dochodu, który ubezpieczasz, a nie z podstawy składek ZUS.';
+
+const oKalkulacji = 'Składka zależy od dochodu, który chcesz ubezpieczyć, a do tego od wieku, klasy ryzyka zawodu '
+  + 'i okresu wyczekiwania. Kalkulator o te trzy rzeczy nie pyta, więc podajemy przedział, nie jedną kwotę. '
+  + `Przedział liczymy ${OPIS_KALIBRACJI}.`;
+const oSkladce = `Kwoty to składka razem z opłatą dystrybucyjną, w wariancie z wypłatą najdłużej przez ${okresWyplaty}. `
+  + `Dłuższy okres wypłaty, do ${MIESIECY_MAX} miesięcy, podnosi składkę. To symulacja, nie oferta: realną składkę `
+  + 'wylicza ubezpieczyciel po ocenie ryzyka, czyli zawodu, wieku, sumy ubezpieczenia i ankiety medycznej.';
+
+const oZasilku = `Zasiłek chorobowy to ${ZUS_TEKST.wzor}. Przedsiębiorca ${ZUS_TEKST.scenariusz} dostaje `
+  + `${zl(ZASILEK_JDG.duzy)} miesięcznie; ${ZUS_TEKST.dopiski}. `
+  + ZUS_TEKST.brutto;
+const oOkresieZasilku = `Zasiłek przysługuje najdłużej przez ${OKRES_ZASILKOWY_DNI} dni, a przedsiębiorcy po `
+  + `${WYCZEKIWANIE_DOBROWOLNE_DNI} dniach nieprzerwanego ubezpieczenia chorobowego; wlicza się wcześniejsze `
+  + 'ubezpieczenie chorobowe, na przykład z etatu, jeśli przerwa nie przekroczyła 30 dni.';
+const zasilekObokPolisy = `Polisa liczy świadczenie od dochodu, a nie od podstawy składek: przy dochodzie ${zl(DOCHOD)} `
+  + `to do ${zl(przyklad.swiadczenie)} miesięcznie. Obu kwot nie dodajemy do siebie, bo dochód w kalkulatorze to dochód netto.`;
+
+const oWyczekiwaniu = 'Po okresie wyczekiwania ustalonym w umowie, liczonym od początku niezdolności do pracy.';
+const oSzpitalu = 'Gdy ubezpieczony spędza w szpitalu cały okres wyczekiwania, okres ten nie obowiązuje '
+  + '(Leadenhall LW044 § 7 ust. 4; CEU Utrata dochodu § 9 ust. 1 pkt 1).';
+const oOkresieWyplaty = 'Później świadczenie przychodzi co miesiąc, dopóki trwa niezdolność do wykonywania zawodu, '
+  + `ale najdłużej przez okres wybrany w umowie. Do wyboru są okresy: ${okresy}, czyli najdłużej przez `
+  + `${MIESIECY_MAX} miesięcy.`;
+
+const wylaczenia = GRUPY.flatMap((g) => g.pozycje.map((p) => p.co));
+
+const liczbaZawodow = liczebnik(ZAWODY.length, ['zawód', 'zawody', 'zawodów']);
+const liczbaGrup = liczebnik(kategorie().length, ['grupie branżowej', 'grupach branżowych', 'grupach branżowych']);
+const PRZYKLADOWE_ZAWODY = ['lekarz', 'programista', 'fryzjer']
+  .map((s) => zawod(s))
+  .filter(Boolean)
+  .map((z) => ({ url: `/${z.slug}/`, nazwa: malymi(z.nazwa) }));
+const oZawodach = `Serwis opisuje ${liczbaZawodow} w ${liczbaGrup}. Strona każdego z nich pokazuje ryzyka właściwe dla tej pracy `
+  + 'i lukę między zasiłkiem a dochodem. Na umowie o pracę polisa obejmuje do '
+  + `${procentEtat}% dochodu, a składkę wylicza ubezpieczyciel na podstawie wniosku; kalkulator liczy tylko działalność i B2B.`;
+
+const oWniosku = `Wniosek online ma ${krokiSlownie()} i zajmuje około pięciu minut. Zbiera dane, zakres ochrony, ankietę `
+  + 'medyczną i zgody. Na jego podstawie przygotowujemy ofertę z warunkami ubezpieczyciela, a składkę wylicza '
+  + 'ubezpieczyciel po ocenie ryzyka.';
+const oUbezpieczycielu = `Ubezpieczycielem jest ${FIRMA.ubezpieczyciel}; ${COVERHOLDERZY.join(' i ')} to jego przedstawiciele `
+  + '(coverholderzy Lloyd’s).';
+
+const PYTANIA = [
+  {
+    pytanie: 'Co to jest prywatne L4?',
+    odpowiedz: `To potoczna nazwa ubezpieczenia utraty dochodu. ${czymJest}`,
+  },
+  {
+    pytanie: 'Ile kosztuje prywatne L4 dla JDG i B2B?',
+    odpowiedz: `Przy dochodzie ${zl(DOCHOD)} składka wynosi około ${skladka} miesięcznie. ${oSkladce}`,
+  },
+  {
+    pytanie: 'Ile wypłaca prywatne L4?',
+    odpowiedz: `Do ${procentB2b}% dochodu przy samozatrudnieniu i kontrakcie B2B, czyli przy dochodzie ${zl(DOCHOD)} `
+      + `${zl(przyklad.swiadczenie)} miesięcznie; do ${procentEtat}% przy umowie o pracę. Świadczenie miesięczne wynosi `
+      + `najwyżej ${zl(SWIADCZENIE_MAX)}. ${LIMIT_CEU_ZDANIE}`,
+  },
+  {
+    pytanie: 'Czym prywatne L4 różni się od zasiłku z ZUS?',
+    odpowiedz: `${oZasilku} ${zasilekObokPolisy}`,
+  },
+  {
+    pytanie: 'Od kiedy wypłaca prywatne L4?',
+    odpowiedz: `${oWyczekiwaniu} ${oSzpitalu} ${oOkresieWyplaty}`,
+  },
+  {
+    pytanie: 'Czego prywatne L4 nie obejmuje?',
+    odpowiedz: `Między innymi: ${wylaczenia.slice(0, 5).map((w) => w.charAt(0).toLowerCase() + w.slice(1)).join('; ')}. Pełna lista z paragrafami OWU jest na stronie Wyłączenia.`,
+  },
+  ...(KUP_ONLINE_NA_STRONIE ? [{
+    pytanie: 'Czy prywatne L4 kupię online?',
+    odpowiedz: `Częściowo: online stoi ${KUP_ONLINE.zakres.online}. Tylko w ofercie po wniosku są: `
+      + `${KUP_ONLINE.zakres.tylkoWOfercie}. ${KUP_ONLINE.opis}`,
+  }] : []),
+];
+
+const sciezkaOkruszkow = [
+  { nazwa: 'Strona główna', url: '/' },
+  { nazwa: 'Prywatne L4', url: sciezka },
+];
+
+const jsonld = graf([
+  organizacja(),
+  serwis(),
+  okruszki(sciezkaOkruszkow),
+  strona({ url: sciezka, tytul, opis, okruszki: sciezkaOkruszkow }),
+  faq(PYTANIA, sciezka),
+]);
+
+const LINK = 'text-akcent-hover underline decoration-linia-mocna underline-offset-2';
+const H2 = 'text-[clamp(1.4rem,3.2vw,1.9rem)] leading-tight m-0 mb-4';
+const P = 'text-[16.5px] leading-relaxed text-tekst-drugi max-w-[46em] mt-0 mb-4';
+---
+<Baza tytul={tytul} opis={opis} sciezka={sciezka} jsonld={jsonld}>
+  <div class="bg-linear-102 from-tlo via-tlo-cyjan to-tlo-hero border-b border-linia">
+    <div class="max-w-[1200px] mx-auto px-5 py-14 lg:py-16">
+      <nav aria-label="Okruszki" class="mb-5">
+        <ol class="flex flex-wrap gap-2 text-[13px] text-tekst-trzeci list-none m-0 p-0">
+          <li><a href="/" class="hover:text-akcent-ciemny">Strona główna</a></li>
+          <li aria-hidden="true">/</li>
+          <li aria-current="page" class="text-tekst-drugi">Prywatne L4</li>
+        </ol>
+      </nav>
+      <h1 class="text-[clamp(1.9rem,5vw,2.9rem)] leading-[1.08] max-w-[17em] m-0">{naglowek}</h1>
+      <p data-odpowiedz class="text-[1.12rem] leading-relaxed text-tekst-drugi max-w-[42em] mt-6 mb-0">{odpowiedz}</p>
+      <p class="text-[15px] leading-relaxed text-tekst-drugi max-w-[42em] mt-4 mb-0">{czymJest}</p>
+    </div>
+  </div>
+
+  <div class="max-w-[1200px] mx-auto px-5 py-14 flex flex-col gap-14">
+    <section aria-labelledby="koszt">
+      <h2 id="koszt" class={H2}>Ile kosztuje prywatne L4?</h2>
+      <p class={P}>{oKalkulacji}</p>
+      <div class="border border-linia overflow-x-auto max-w-[52em] mb-4">
+        <table class="w-full border-collapse text-left min-w-[30rem]">
+          <caption class="sr-only">Świadczenie z polisy i szacowana składka miesięczna przy różnych poziomach dochodu, działalność i kontrakt B2B</caption>
+          <thead>
+            <tr class="bg-tlo-jasne border-b border-linia-mocna">
+              <th scope="col" class="font-mono text-[11px] tracking-[0.11em] uppercase font-semibold text-tekst-drugi px-5 py-4">Dochód netto</th>
+              <th scope="col" class="font-mono text-[11px] tracking-[0.11em] uppercase font-semibold text-akcent-ciemny px-5 py-4">Świadczenie z polisy</th>
+              <th scope="col" class="font-mono text-[11px] tracking-[0.11em] uppercase font-semibold text-tekst-drugi px-5 py-4">Składka miesięczna</th>
+            </tr>
+          </thead>
+          <tbody>
+            {PRZYKLADY.map((p) => (
+              <tr class="border-b border-linia last:border-0">
+                <th scope="row" class="px-5 py-4 font-semibold text-[15.5px] whitespace-nowrap">{zl(p.dochod)}</th>
+                <td class="px-5 py-4 font-mono text-[15.5px] font-semibold text-akcent-ciemny whitespace-nowrap">{zl(p.swiadczenie)}</td>
+                <td class="px-5 py-4 font-mono text-[15.5px] whitespace-nowrap">{zlZakres(p.skladkaOd, p.skladkaDo)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class={P}>{oSkladce}</p>
+      <p class={P}>
+        Składkę dla swojego dochodu policzysz w <a href="/kalkulator/" class={LINK}>kalkulatorze</a>.
+      </p>
+    </section>
+
+    <section aria-labelledby="zus">
+      <h2 id="zus" class={H2}>Prywatne L4 a zasiłek z ZUS</h2>
+      <p class={P}>{oZasilku}</p>
+      <p class={P}>{oOkresieZasilku}</p>
+      <p class={P}>{zasilekObokPolisy}</p>
+      <p class={P}>{ZUS_TEKST.etat}</p>
+    </section>
+
+    <section aria-labelledby="od-kiedy">
+      <h2 id="od-kiedy" class={H2}>Od kiedy wypłaca prywatne L4?</h2>
+      <p class={P}>{oWyczekiwaniu} Świadczenie przysługuje po jego upływie.</p>
+      <p class={P}>{oSzpitalu}</p>
+      <p class={P}>{oOkresieWyplaty}</p>
+    </section>
+
+    <section aria-labelledby="wylaczenia">
+      <h2 id="wylaczenia" class={H2}>Czego prywatne L4 nie obejmuje?</h2>
+      <p class={P}>
+        Polisa nie wypłaca za każdą przyczynę, która przeszkadza w pracy. Wyłączenia z OWU:
+      </p>
+      <ul class="list-disc pl-6 text-[16px] leading-relaxed text-tekst-drugi max-w-[46em] mt-0 mb-4 flex flex-col gap-1.5" data-wylaczenia>
+        {wylaczenia.map((w) => <li>{w}</li>)}
+      </ul>
+      <p class={P}>
+        Każda pozycja ma tam powód i paragrafy OWU: <a href="/wylaczenia/" class={LINK}>pełna lista wyłączeń</a>.
+      </p>
+    </section>
+
+    <section aria-labelledby="zawody">
+      <h2 id="zawody" class={H2}>Dla jakich zawodów jest prywatne L4?</h2>
+      <p class={P}>{oZawodach}</p>
+      <p class={P}>
+        Przykłady:{' '}
+        {PRZYKLADOWE_ZAWODY.map((z, i) => (
+          <>
+            <a href={z.url} class={LINK}>{z.nazwa}</a>{i < PRZYKLADOWE_ZAWODY.length - 2 ? ', ' : i === PRZYKLADOWE_ZAWODY.length - 2 ? ' i ' : '.'}
+          </>
+        ))}
+        {' '}Wszystkie znajdziesz na liście <a href="/zawody/" class={LINK}>zawodów</a>.
+      </p>
+    </section>
+
+    <section aria-labelledby="kupno">
+      <h2 id="kupno" class={H2}>Jak kupić prywatne L4?</h2>
+      <p class={P}>{oWniosku}</p>
+      <p class={P}>
+        <a href="/wniosek/" class={LINK}>Wniosek</a> wypełnisz od razu, a na pytania odpowiadamy pod numerem <a href={`tel:${FIRMA.telefon}`} class={LINK}>{FIRMA.telefonWyswietlany}</a>.
+      </p>
+      {KUP_ONLINE_NA_STRONIE && (
+        <div class="border-2 border-akcent bg-tlo-mocne p-6 max-w-[34em] mt-6" data-kup-online>
+          <p class="font-mono text-[11px] tracking-[0.12em] uppercase text-akcent-ciemny font-semibold m-0 mb-3">
+            {KUP_ONLINE.etykieta}
+          </p>
+          <h3 class="text-xl m-0 mb-3">{KUP_ONLINE.naglowek}</h3>
+          <ul class="list-none m-0 mb-4 p-0 bg-tlo border border-linia-mocna text-[15px] leading-snug">
+            <li class="flex gap-3 px-4 py-3">
+              <span aria-hidden="true" class="font-bold text-akcent-ciemny">✓</span>
+              <span><strong>Online:</strong> {KUP_ONLINE.zakres.online}</span>
+            </li>
+            <li class="flex gap-3 px-4 py-3 border-t border-linia">
+              <span aria-hidden="true" class="font-bold text-alarm">✗</span>
+              <span><strong>Tylko w ofercie po wniosku:</strong> {KUP_ONLINE.zakres.tylkoWOfercie}</span>
+            </li>
+          </ul>
+          <p class="text-[15px] leading-relaxed text-tekst-drugi m-0 mb-5">{KUP_ONLINE.opis}</p>
+          <a href={ADRES_KUP_ONLINE} target="_blank" rel="noopener nofollow"
+             class="block text-center bg-tlo border-2 border-akcent-ciemny text-akcent-ciemny font-bold px-5 py-3.5 hover:bg-akcent-ciemny hover:text-white">
+            {KUP_ONLINE.odnosnik}&nbsp;→<span class="sr-only"> {KUP_ONLINE.nowaKarta}</span>
+          </a>
+          <p class="text-[13px] leading-relaxed text-tekst-drugi mt-3 mb-0">{KUP_ONLINE.dopisek}</p>
+        </div>
+      )}
+      <p class="text-[14px] leading-relaxed text-tekst-drugi max-w-[46em] mt-6 mb-0">{oUbezpieczycielu}</p>
+    </section>
+  </div>
+
+  <section class="bg-tlo-jasne border-y border-linia">
+    <div class="max-w-[1200px] mx-auto px-5 py-14">
+      <h2 class="text-[clamp(1.5rem,3.5vw,2.1rem)] leading-tight mb-8">Najczęstsze pytania o prywatne L4</h2>
+      <div class="border-t border-linia max-w-[52em]">
+        {PYTANIA.map((p, i) => (
+          <details class="border-b border-linia group" open={i < 2}>
+            <summary class="cursor-pointer list-none py-5 flex gap-4 items-start justify-between font-semibold text-[17px]">
+              {p.pytanie}
+              <span aria-hidden="true" class="text-akcent-ciemny shrink-0 group-open:rotate-45 transition-transform">+</span>
+            </summary>
+            <p class="text-[16px] leading-relaxed text-tekst-drugi pb-5 mt-0 max-w-[46em]">{p.odpowiedz}</p>
+          </details>
+        ))}
+      </div>
+      <div class="flex flex-wrap gap-3 mt-9">
+        <a href="/wniosek/" class="bg-akcent-ciemny text-white px-8 py-4 font-bold hover:bg-akcent-hover">
+          Policz realną składkę we wniosku
+        </a>
+        <a href="/kalkulator/" class="border-[1.5px] border-akcent text-akcent-ciemny bg-tlo px-8 py-[14px] font-semibold hover:bg-tlo-jasne">
+          Kalkulator składki
+        </a>
+      </div>
+    </div>
+  </section>
+</Baza>

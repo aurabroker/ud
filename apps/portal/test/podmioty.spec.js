@@ -43,6 +43,7 @@ const STRONY = [
   '/pracuj-z-nami/',
   '/regulamin/',
   '/wylaczenia/',
+  '/prywatne-l4/',
   '/wniosek/',
   '/dokumenty/',
   '/opinie/',

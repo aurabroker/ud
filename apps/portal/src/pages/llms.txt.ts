@@ -17,7 +17,7 @@ import type { APIRoute } from 'astro';
 import { ZAWODY, kategorie, wKategorii, slugKategorii, tresc, malymi } from '@ud/zawody';
 import { ARTYKULY } from '../lib/artykuly';
 import { FIRMA, SERWIS, OPIS_UBEZPIECZYCIELA } from '../lib/firma';
-import { LIMIT, LIMIT_CEU_ZDANIE, OKRESY, MIESIECY_MAX, zl } from '../lib/symulacja';
+import { LIMIT, LIMIT_CEU_ZDANIE, OKRESY, MIESIECY_MAX, MIESIECY_WYPLATY, symuluj, zl, zlZakres } from '../lib/symulacja';
 import { SWIADCZENIE_MAX } from '../lib/granice';
 import { ZASILEK_JDG, ZUS_TEKST } from '../lib/zus';
 import { krokiSlownie } from '@ud/wniosek/schemat';
@@ -105,6 +105,10 @@ ochrony, tylko dokłada osobną wypłatę za samo zakażenie.
   uruchamia się rozszerzona ankieta zdrowotna.
 - [Kalkulator składki](${SERWIS.url}/kalkulator/): symulacja, nie oferta.
   Realną składkę wylicza system ubezpieczyciela po ocenie ryzyka.
+- [Prywatne L4 dla JDG i B2B](${SERWIS.url}/prywatne-l4/): potoczna nazwa polisy
+  od utraty dochodu. Przy dochodzie ${zl(18000)} składka ${zlZakres(symuluj({ dochod: 18000 }).skladkaOd, symuluj({ dochod: 18000 }).skladkaDo)} miesięcznie
+  (wariant z wypłatą najdłużej przez ${MIESIECY_WYPLATY} miesiące, razem z opłatą dystrybucyjną),
+  świadczenie do ${Math.round(LIMIT.b2b * 100)}% dochodu. Zestawienie z zasiłkiem z ZUS, okres wyczekiwania, wyłączenia.
 - [Dokumenty i OWU](${SERWIS.url}/dokumenty/): ogólne warunki ubezpieczenia
   i karty produktu do pobrania bez logowania.
 - [Pełna lista wyłączeń](${SERWIS.url}/wylaczenia/): każde wyłączenie z powodem,
