@@ -1,0 +1,197 @@
+{
+  "slug": "ceu-loi-premium",
+  "dokumentId": "9c789312-17bd-4125-8e58-6b0ae2273fa8",
+  "symbol": "OWU LOI PREMIUM 2026 _v_1_2",
+  "coverholder": "ceu",
+  "tytul": "CEU LOI Premium: co obejmuje i kiedy wypłaca?",
+  "h1": "CEU LOI Premium (OWU v1.2): co obejmuje i kiedy wypłaca?",
+  "opis": "Omówienie OWU CEU LOI Premium v1.2: dla kogo, co obejmuje, wyłączenia, okres wyczekiwania, limit 80% przychodu i dokumenty do wypłaty.",
+  "odpowiedz": "CEU LOI Premium to polisa od utraty dochodu, potocznie „prywatne L4”, dla pracujących na etacie, umowie cywilnoprawnej i w jednoosobowej firmie. Wypłaca do 80% 1/12 przychodu, najdłużej do 36 miesięcy.",
+  "sekcje": [
+    {
+      "klucz": "dla-kogo",
+      "naglowek": "Dla kogo jest ten produkt?",
+      "punkty": [
+        {
+          "tekst": "Ubezpieczonym jest osoba fizyczna zatrudniona na umowie o pracę lub umowie cywilnoprawnej (także kontrakcie menedżerskim) albo powołana do organu spółki kapitałowej.",
+          "zrodlo": "§ 23 pkt 11"
+        },
+        {
+          "tekst": "Ubezpieczonym może być też osoba prowadząca jednoosobową działalność gospodarczą na księdze przychodów i rozchodów lub ewidencji przychodów, która nie zatrudnia innych osób.",
+          "zrodlo": "§ 23 pkt 11"
+        },
+        {
+          "tekst": "Ubezpieczenie obejmuje wyłącznie niezdolność do pracy. OWU nie przewiduje świadczenia za śmierć ani za inwalidztwo.",
+          "zrodlo": "§ 4 ust. 2"
+        },
+        {
+          "tekst": "Sumy wyznacza się z przychodu zadeklarowanego przez ubezpieczającego. Zawyżenie przychodu o co najmniej 1 000 zł miesięcznie obniża świadczenie do 65% rzeczywistego miesięcznego przychodu.",
+          "zrodlo": "§ 5 ust. 4"
+        }
+      ]
+    },
+    {
+      "klucz": "co-obejmuje",
+      "naglowek": "Co obejmuje?",
+      "punkty": [
+        {
+          "tekst": "Czasowa całkowita niezdolność do wykonywania zawodu po wypadku albo chorobie.",
+          "zrodlo": "§ 4 ust. 2"
+        },
+        {
+          "tekst": "Trwała całkowita niezdolność do wykonywania zawodu po wypadku albo chorobie.",
+          "zrodlo": "§ 4 ust. 2 i § 11"
+        },
+        {
+          "tekst": "Czasowa niezdolność musi powstać nie później niż 2 lata po wypadku albo zachorowaniu, a ubezpieczony musi być pod regularną opieką lekarza.",
+          "zrodlo": "§ 6 ust. 2 pkt 3–4"
+        },
+        {
+          "tekst": "Trwała niezdolność musi powstać nie później niż 3 lata po wypadku albo zachorowaniu.",
+          "zrodlo": "§ 11 ust. 3 pkt 3"
+        },
+        {
+          "tekst": "Zakres rozszerzają klauzule z § 24: 1 świadczenie szpitalne dzienne, wypłacane od 5. dnia, najwyżej przez 30 dni, oraz 2 „Wypłata świadczenia od 1-ego dnia”.",
+          "zrodlo": "§ 24, klauzule 1–2"
+        }
+      ]
+    },
+    {
+      "klucz": "wylaczenia",
+      "naglowek": "Czego nie obejmuje?",
+      "punkty": [
+        {
+          "tekst": "Niezdolność, której przyczyną są: „depresja, neuroza, psychoneuroza, psychopatia lub psychoza, stany lękowe, stres, przemęczenie, choroby umysłowe lub rozstrój emocjonalny jakiegokolwiek typu”, nie jest objęta świadczeniem za czasową niezdolność.",
+          "zrodlo": "§ 7"
+        },
+        {
+          "tekst": "To samo wyłączenie obowiązuje przy trwałej całkowitej niezdolności.",
+          "zrodlo": "§ 12"
+        },
+        {
+          "tekst": "Choroba rozpoznana lub leczona w ciągu 24 miesięcy przed zawarciem umowy jest wyłączona.",
+          "zrodlo": "§ 13 pkt 1"
+        },
+        {
+          "tekst": "Wyłączona jest zawodowa praca na morzu, pod wodą, pod ziemią, „na wysokości powyżej 2 metrów nad poziomem gruntu na zewnątrz budynku”, w służbach ratowniczych oraz w załodze statku powietrznego.",
+          "zrodlo": "§ 13 pkt 2"
+        },
+        {
+          "tekst": "Wyłączone są też: samobójstwo, samookaleczenie i niepoczytalność; przestępstwo umyślne; alkohol powyżej 0,5‰ albo narkotyki, chyba że przyjęte na zlecenie lekarza; służba w siłach zbrojnych.",
+          "zrodlo": "§ 13 pkt 3–6"
+        },
+        {
+          "tekst": "Wyłączone są także: ciąża i poród; wyścigi i rajdy samochodowe lub motocyklowe; sport zawodowy lub płatny; wojna; terroryzm z użyciem broni jądrowej, chemicznej lub biologicznej; reakcja jądrowa i promieniowanie.",
+          "zrodlo": "§ 13 pkt 7–12"
+        },
+        {
+          "tekst": "Niebezpieczne aktywności są wyłączone, o ile w Polisie nie potwierdzono ochrony. Lista ma trzy grupy.",
+          "zrodlo": "§ 14"
+        },
+        {
+          "tekst": "Aktywności powietrzne, np. BASE jumping, skoki na linie, szybownictwo i spadochroniarstwo.",
+          "zrodlo": "§ 14, grupa powietrzna"
+        },
+        {
+          "tekst": "Aktywności lądowe, np. jazda poza trasami, skuter śnieżny, quad, motocykl o pojemności powyżej 125 cm³ (chyba że to środek pracy w ubezpieczonym zawodzie), wspinaczka górska, speleologia, BMX, motocross, kolarstwo górskie i polowanie z bronią palną.",
+          "zrodlo": "§ 14, grupa lądowa"
+        },
+        {
+          "tekst": "Aktywności wodne, np. pływanie po otwartym morzu dalej niż 200 m od brzegu, skuter wodny, surfing, kitesurfing, nurkowanie poniżej 30 m, freediving, skoki z klifów, wakeboarding i kajakarstwo górskie.",
+          "zrodlo": "§ 14, grupa wodna"
+        },
+        {
+          "tekst": "Do uprawiania niebezpiecznej aktywności zalicza się także udział jednorazowy.",
+          "zrodlo": "§ 23 pkt 16"
+        }
+      ]
+    },
+    {
+      "klucz": "okres-wyczekiwania",
+      "naglowek": "Od kiedy wypłaca? Okres wyczekiwania",
+      "punkty": [
+        {
+          "tekst": "Dla umowy obejmującej przychód z umowy o pracę „Okres oczekiwania wynosi 180 dni”.",
+          "zrodlo": "§ 23 pkt 4"
+        },
+        {
+          "tekst": "Nieprzerwana hospitalizacja trwająca co najmniej tyle, ile wybrany okres oczekiwania, znosi ten okres.",
+          "zrodlo": "§ 8 ust. 1 pkt 1"
+        },
+        {
+          "tekst": "Każda nowa niezdolność ma osobny okres oczekiwania, także gdy wynika z tego samego wypadku albo tej samej choroby.",
+          "zrodlo": "§ 23 pkt 4"
+        },
+        {
+          "tekst": "Ochrona zaczyna się od dnia następnego po zapłaceniu składki lub jej pierwszej raty.",
+          "zrodlo": "§ 17"
+        },
+        {
+          "tekst": "Klauzula „Wypłata świadczenia od 1-ego dnia” wyłącza stosowanie okresu oczekiwania, gdy spełnione są oba warunki naraz: niezdolność trwa nieprzerwanie co najmniej 30 dni oraz średni miesięczny przychód z 12 miesięcy przed zawarciem umowy wynosi co najmniej 20 000 zł.",
+          "zrodlo": "§ 24, klauzula 2 ust. 1–2"
+        },
+        {
+          "tekst": "Przy schorzeniach i urazach kręgosłupa oraz przy wadach wrodzonych i zwyrodnieniach okres oczekiwania wynosi mimo klauzuli 30 dni. Nadal obowiązują wyłączenia z § 13.",
+          "zrodlo": "§ 24, klauzula 2 ust. 3"
+        }
+      ]
+    },
+    {
+      "klucz": "limity",
+      "naglowek": "Ile i jak długo wypłaca?",
+      "punkty": [
+        {
+          "tekst": "Miesięczne świadczenie wynosi najwyżej 80% jednej dwunastej przychodu.",
+          "zrodlo": "§ 5 ust. 2 pkt 2 i § 9 ust. 3"
+        },
+        {
+          "tekst": "Jednorazowe świadczenie wynosi najwyżej 10-krotność przychodu.",
+          "zrodlo": "§ 5 ust. 2 pkt 1"
+        },
+        {
+          "tekst": "Maksymalny okres wypłaty wpisuje Polisa i nie może przekraczać 36 miesięcy.",
+          "zrodlo": "§ 23 pkt 5"
+        },
+        {
+          "tekst": "Świadczenie płaci się co miesiąc z dołu. Za okres krótszy niż miesiąc przysługuje 1/30 świadczenia za każdy dzień.",
+          "zrodlo": "§ 9 ust. 2 i 4"
+        },
+        {
+          "tekst": "Prawo do świadczenia kończy się, gdy: upłynie maksymalny okres wypłaty, ubezpieczony umrze, stan przestanie spełniać definicję niezdolności, ubezpieczony wróci do pracy (także gdy zaksięguje „jakąkolwiek kwotę Ubezpieczonego przychodu”), przestanie pozostawać pod regularną opieką lekarza albo wyczerpie się suma.",
+          "zrodlo": "§ 8 ust. 2"
+        },
+        {
+          "tekst": "W jednym okresie niezdolności świadczenie wypłaca się z jednej przyczyny: wypadku albo choroby.",
+          "zrodlo": "§ 8 ust. 3"
+        },
+        {
+          "tekst": "Ubezpieczony powstrzymuje się od pracy i od uzyskiwania przychodu.",
+          "zrodlo": "§ 10 ust. 1"
+        },
+        {
+          "tekst": "Niezdolność dokumentuje się drukiem ZUS ZLA wraz z dokumentacją medyczną. Ubezpieczony bez prawa do niego przedstawia zaświadczenie lekarza prowadzącego. Komisja lekarska może orzec inaczej niż zaświadczenie. Niedostarczenie dokumentów może doprowadzić do odmowy wypłaty.",
+          "zrodlo": "§ 10 ust. 2–4 i § 21 ust. 2"
+        },
+        {
+          "tekst": "Zgłoszenie składa się bez zbędnej zwłoki.",
+          "zrodlo": "§ 19 ust. 2"
+        },
+        {
+          "tekst": "Ubezpieczyciel może żądać dokumentów księgowych i podatkowych oraz dokumentacji medycznej. Dokumenty składa się w języku polskim.",
+          "zrodlo": "§ 20 ust. 2–3"
+        },
+        {
+          "tekst": "Świadczenie wypłaca się w ciągu 30 dni od otrzymania ostatniego dokumentu. Roszczenia likwiduje WAGAS S.A. w imieniu Lloyd’s Insurance Company S.A.",
+          "zrodlo": "§ 20 ust. 5 i § 19 ust. 3"
+        }
+      ]
+    }
+  ],
+  "kartaProduktu": "karta-produktu-ceu-loi-premium",
+  "powiazane": [
+    "ceu-utrata-dochodu",
+    "ceu-utrata-dochodu-dla-zatrudniajacych"
+  ],
+  "sprawdzono": "2026-12-11",
+  "uwagi": "1) Limit w LOI Premium to 80% (§ 5 ust. 2 pkt 2), a nie 65%. LIMIT_CEU_ZDANIE w symulacja.ts („W ubezpieczeniu CEU „Utrata dochodu” limit wynosi 65%…”) dotyczy tylko CEU Utrata dochodu; zdanie o limicie na stronach o LOI Premium byłoby błędne. 2) Brak świadczenia za śmierć i inwalidztwo wynika z wyliczenia zdarzeń w § 4 ust. 2 (OWU nie mówi tego wprost). 3) Klauzula 2 ma w OWU literówkę „od pierwsza dnia”. 4) Nie sprawdzono, czy klauzula 2 ust. 3 lit. a (niebezpieczne aktywności objęte ochroną) ma to samo brzmienie co w Utracie Dochodu, więc nie ma jej na stronie. 5) Nie sprawdzono w tekście zdania o ubezpieczycielu i coverholderze (w Utracie Dochodu to § 1), dlatego go tu nie ma. 6) Wyliczenie aktywności w § 14 skrócone do przykładów. 7) Warunek z § 6 ust. 2 pkt 3 („nie później niż 2 lata”) streszczony; w OWU brzmienie może wskazywać, od którego zdarzenia liczy się termin, warto sprawdzić przed publikacją."
+}

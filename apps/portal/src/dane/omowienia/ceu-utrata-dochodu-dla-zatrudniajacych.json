@@ -1,0 +1,193 @@
+{
+  "slug": "ceu-utrata-dochodu-dla-zatrudniajacych",
+  "dokumentId": "e83dfeea-6b6e-44eb-9395-dd2297c0d247",
+  "symbol": "OWU Utrata Dochodu dla zatrudniających 2026 _v_2_6",
+  "coverholder": "ceu",
+  "tytul": "CEU Utrata Dochodu dla zatrudniających: zakres i wypłata",
+  "h1": "CEU Utrata Dochodu dla zatrudniających (OWU v2.6): dla kogo i kiedy wypłaca?",
+  "opis": "Omówienie OWU CEU Utrata Dochodu dla zatrudniających v2.6: zawody zaufania publicznego, wyłączenia, okres wyczekiwania, limit 65% i 30 000 zł.",
+  "odpowiedz": "CEU Utrata Dochodu dla zatrudniających to polisa od utraty dochodu, potocznie „prywatne L4”, dla przedsiębiorców z zawodów zaufania publicznego z pracownikami. Wypłaca do 65% 1/12 przychodu.",
+  "sekcje": [
+    {
+      "klucz": "dla-kogo",
+      "naglowek": "Dla kogo jest ten produkt?",
+      "punkty": [
+        {
+          "tekst": "Ubezpieczonym jest osoba fizyczna prowadząca działalność gospodarczą albo będąca wspólnikiem spółki osobowej, wykonująca aktywnie Zawód zaufania publicznego, która „osobiście (pracą własną) przyczynia się do generowania przychodu w firmie” i która „zatrudnia innych pracowników”.",
+          "zrodlo": "§ 29 pkt 12"
+        },
+        {
+          "tekst": "Przyjęte zawody zaufania publicznego: adwokat, radca prawny, komornik, notariusz, kurator sądowy, lekarz, lekarz weterynarii, aptekarz, pielęgniarka, położna, diagnosta laboratoryjny, psycholog, biegły rewident, doradca podatkowy, rzecznik patentowy, architekt, inżynier budownictwa i urbanista.",
+          "zrodlo": "§ 29 pkt 21"
+        },
+        {
+          "tekst": "Dla wspólników spółek osobowych liczy się ich osobisty przychód.",
+          "zrodlo": "§ 29 pkt 13 ppkt 3–4"
+        },
+        {
+          "tekst": "Ubezpieczycielem jest Lloyd’s Insurance Company S.A., a CEU działa jako jego coverholder.",
+          "zrodlo": "§ 1 ust. 1–2"
+        }
+      ]
+    },
+    {
+      "klucz": "co-obejmuje",
+      "naglowek": "Co obejmuje?",
+      "punkty": [
+        {
+          "tekst": "Czasowa całkowita niezdolność do wykonywania zawodu po wypadku albo chorobie.",
+          "zrodlo": "§ 5 ust. 2"
+        },
+        {
+          "tekst": "Trwała całkowita niezdolność do wykonywania zawodu po wypadku albo chorobie.",
+          "zrodlo": "§ 5 ust. 2 i § 12"
+        },
+        {
+          "tekst": "Śmierć i inwalidztwo wskutek nieszczęśliwego wypadku. Świadczenie za śmierć wynosi najwyżej 3-krotność przychodu, a inwalidztwo ocenia się według tabeli w OWU.",
+          "zrodlo": "§ 5 ust. 2, § 14 i § 15"
+        },
+        {
+          "tekst": "Czasowa niezdolność musi dawać szansę na powrót do zawodu. Choroba, która ją spowodowała, musi zostać rozpoznana w okresie ubezpieczenia, a niezdolność trwa nieprzerwanie przez cały okres oczekiwania.",
+          "zrodlo": "§ 7 ust. 1 i ust. 2 pkt 2"
+        },
+        {
+          "tekst": "Trwała niezdolność musi powstać najpóźniej 5 lat po wypadku albo zachorowaniu.",
+          "zrodlo": "§ 12 ust. 3 pkt 3"
+        },
+        {
+          "tekst": "Zakres rozszerza się klauzulami z § 30: 1 koszty pogrzebu, 2 osierocone dzieci, 3 śmierć najbliższych członków rodziny, 4 świadczenie szpitalne dzienne, 5 śpiączka, 6 adaptacja mieszkania, 7 sprzęt pomocniczy i ortopedyczny, 8 trwały uszczerbek na zdrowiu, 9 odbudowa uzębienia, 10 zakażenie w placówce medycznej, 11 zwrot kosztów leczenia ciężkiej choroby.",
+          "zrodlo": "§ 30, klauzule 1–11"
+        }
+      ]
+    },
+    {
+      "klucz": "wylaczenia",
+      "naglowek": "Czego nie obejmuje?",
+      "punkty": [
+        {
+          "tekst": "Niezdolność, której przyczyną są: „depresja, neuroza, psychoneuroza, psychopatia lub psychoza, stany lękowe, stres, przemęczenie, choroby umysłowe lub rozstrój emocjonalny jakiegokolwiek typu”, nie jest objęta świadczeniem za czasową niezdolność.",
+          "zrodlo": "§ 8"
+        },
+        {
+          "tekst": "To samo wyłączenie obowiązuje przy trwałej całkowitej niezdolności.",
+          "zrodlo": "§ 13"
+        },
+        {
+          "tekst": "Choroba rozpoznana lub leczona w ciągu 24 miesięcy przed zawarciem umowy jest wyłączona.",
+          "zrodlo": "§ 18 pkt 1"
+        },
+        {
+          "tekst": "Wyłączona jest zawodowa praca na morzu, pod wodą, pod ziemią, na wysokości (OWU podaje próg 2 metrów), w służbach ratowniczych oraz w załodze statku powietrznego.",
+          "zrodlo": "§ 18 pkt 2"
+        },
+        {
+          "tekst": "Wyłączone są też: samobójstwo, samookaleczenie i niepoczytalność; przestępstwo umyślne; alkohol powyżej 0,5‰ albo narkotyki, chyba że przyjęte na zlecenie lekarza; służba w siłach zbrojnych.",
+          "zrodlo": "§ 18 pkt 3–6"
+        },
+        {
+          "tekst": "Wyłączone są także: ciąża i poród; wyścigi i rajdy samochodowe lub motocyklowe; sport zawodowy lub płatny; wojna; terroryzm z użyciem broni jądrowej, chemicznej lub biologicznej; reakcja jądrowa i promieniowanie.",
+          "zrodlo": "§ 18 pkt 7–12"
+        },
+        {
+          "tekst": "Niebezpieczne aktywności są wyłączone, o ile w Polisie nie potwierdzono ochrony. Lista ma trzy grupy.",
+          "zrodlo": "§ 19"
+        },
+        {
+          "tekst": "Aktywności powietrzne, np. BASE jumping, skoki na linie, szybownictwo i spadochroniarstwo.",
+          "zrodlo": "§ 19, grupa powietrzna"
+        },
+        {
+          "tekst": "Aktywności lądowe, np. jazda poza trasami, skuter śnieżny, quad, motocykl o pojemności powyżej 125 cm³ (chyba że to środek pracy w ubezpieczonym zawodzie), wspinaczka górska, speleologia, BMX, motocross, kolarstwo górskie i polowanie z bronią palną.",
+          "zrodlo": "§ 19, grupa lądowa"
+        },
+        {
+          "tekst": "Aktywności wodne, np. pływanie po otwartym morzu dalej niż 200 m od brzegu, skuter wodny, surfing, kitesurfing, nurkowanie poniżej 30 m, freediving, skoki z klifów, wakeboarding i kajakarstwo górskie.",
+          "zrodlo": "§ 19, grupa wodna"
+        },
+        {
+          "tekst": "Do uprawiania niebezpiecznej aktywności zalicza się także udział jednorazowy.",
+          "zrodlo": "§ 29 pkt 17"
+        }
+      ]
+    },
+    {
+      "klucz": "okres-wyczekiwania",
+      "naglowek": "Od kiedy wypłaca? Okres wyczekiwania",
+      "punkty": [
+        {
+          "tekst": "Okres oczekiwania wyraża się w dniach, a jego długość wpisuje Polisa.",
+          "zrodlo": "§ 29 pkt 4"
+        },
+        {
+          "tekst": "Świadczenie wypłaca się od dnia następnego po upływie okresu oczekiwania.",
+          "zrodlo": "§ 9 ust. 1"
+        },
+        {
+          "tekst": "Nieprzerwana hospitalizacja trwająca co najmniej tyle, ile wybrany okres oczekiwania, znosi ten okres.",
+          "zrodlo": "§ 9 ust. 1 pkt 1"
+        },
+        {
+          "tekst": "Każda nowa niezdolność ma osobny okres oczekiwania, także gdy wynika z tego samego wypadku albo tej samej choroby.",
+          "zrodlo": "§ 29 pkt 4"
+        },
+        {
+          "tekst": "Ochrona zaczyna się od dnia następnego po zapłaceniu składki lub jej pierwszej raty, nie wcześniej niż w dniu rozpoczęcia okresu ubezpieczenia.",
+          "zrodlo": "§ 22 ust. 1"
+        }
+      ]
+    },
+    {
+      "klucz": "limity",
+      "naglowek": "Ile i jak długo wypłaca?",
+      "punkty": [
+        {
+          "tekst": "Miesięczne świadczenie wynosi najwyżej 65% jednej dwunastej przychodu, „nie więcej jednak niż 30.000 zł”. Ten górny limit zależy od liczby pracowników ubezpieczonego, a przy wspólnikach spółek osobowych od liczby pracowników i wspólników.",
+          "zrodlo": "§ 6 ust. 2 pkt 2 i § 10 ust. 3"
+        },
+        {
+          "tekst": "Jednorazowe świadczenie wynosi najwyżej 3-krotność przychodu.",
+          "zrodlo": "§ 6 ust. 2 pkt 1"
+        },
+        {
+          "tekst": "Maksymalny okres wypłaty wpisuje Polisa i nie może przekraczać 24 miesięcy.",
+          "zrodlo": "§ 29 pkt 5"
+        },
+        {
+          "tekst": "Za okres krótszy niż miesiąc przysługuje 1/30 świadczenia za każdy dzień.",
+          "zrodlo": "§ 10 ust. 4"
+        },
+        {
+          "tekst": "Prawo do świadczenia kończy się, gdy: upłynie maksymalny okres wypłaty, ubezpieczony umrze, stan przestanie spełniać definicję niezdolności, ubezpieczony wróci do pracy (także gdy zaksięguje „jakąkolwiek kwotę Ubezpieczonego przychodu”), przestanie pozostawać pod regularną opieką lekarza albo wyczerpie się suma.",
+          "zrodlo": "§ 9 ust. 2"
+        },
+        {
+          "tekst": "W jednym okresie niezdolności świadczenie wypłaca się z jednej przyczyny: wypadku albo choroby.",
+          "zrodlo": "§ 9 ust. 3"
+        },
+        {
+          "tekst": "Niezdolność dokumentuje się drukiem ZUS ZLA. Ubezpieczony bez prawa do niego przedstawia zaświadczenie lekarza prowadzącego. Samo zaświadczenie nie wystarcza, a komisja lekarska powołana przez ubezpieczyciela może orzec inaczej. Komisja działa na koszt ubezpieczyciela.",
+          "zrodlo": "§ 11 ust. 2–3 i § 26 ust. 2"
+        },
+        {
+          "tekst": "Niedostarczenie dokumentów może doprowadzić do odmowy wypłaty.",
+          "zrodlo": "§ 11 ust. 4"
+        },
+        {
+          "tekst": "Ubezpieczyciel może żądać dokumentów księgowych oraz dokumentów o strukturze zatrudnienia, a także dokumentacji medycznej. Dokumenty składa się w języku polskim.",
+          "zrodlo": "§ 25 ust. 2 pkt 1 i ust. 3"
+        },
+        {
+          "tekst": "Świadczenie wypłaca się w ciągu 30 dni od otrzymania ostatniego dokumentu. Roszczenia likwiduje WAGAS S.A. w imieniu Lloyd’s Insurance Company S.A.",
+          "zrodlo": "§ 25 ust. 5 i § 24 ust. 4"
+        }
+      ]
+    }
+  ],
+  "kartaProduktu": "karta-produktu-ceu-utrata-dochodu-dla-zatrudniajacych",
+  "powiazane": [
+    "ceu-utrata-dochodu",
+    "ceu-loi-premium"
+  ],
+  "sprawdzono": "2026-12-11",
+  "uwagi": "1) Górny limit miesięcznego świadczenia w OWU to 30 000 zł („nie więcej jednak niż 30.000 zł”), a SWIADCZENIE_MAX na stronie to 50 000 zł. Rozbieżność do decyzji właściciela; na stronie jest kwota z OWU. 2) § 18 pkt 2 mówi o „2 metrów nad poziomem morza” (w Utracie Dochodu i LOI: „gruntu na zewnątrz budynku”); błąd w OWU, już zgłoszony właścicielowi. Na stronie napisano tylko „wysokości (OWU podaje próg 2 metrów)”. 3) § 29 pkt 2 odsyła do § 20 w sprawie listy niebezpiecznych aktywności, a lista jest w § 19. 4) § 11 ust. 3 odsyła do „§ 27” w sprawie komisji, komisja jest w § 26. 5) Klauzula 7 jest w treści § 30, ale brakuje jej w spisie treści. 6) W tym OWU nie ma klauzuli „Wypłata świadczenia od 1-ego dnia” ani klauzuli czasowej częściowej niezdolności (wyszukiwanie „1-ego dnia” i „pierwsz.. dnia” dało 0 trafień); strona o tym nie mówi, bo to wniosek z braku zapisu. 7) Gramatyka § 29 pkt 12 jest niejednoznaczna (zdanie podrzędne „która…” może odnosić się do wspólnika albo do przedsiębiorcy), dlatego punkt cytuje fragmenty zamiast parafrazować:dwa krótkie cytaty w tekście są dosłowne. 8) Limit 180 dni dla umowy o pracę dotyczy tylko Utraty Dochodu i LOI; w § 29 pkt 4 tego OWU go nie ma. 9) § 7 ust. 2 pkt 2 mówi „rozpoznane w Okresie ubezpieczenia”, a w Utracie Dochodu „ujawniło się w Okresie ubezpieczenia”; na stronach parafraza bez cytatu."
+}
