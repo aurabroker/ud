@@ -48,7 +48,7 @@ const wynik = symuluj({ dochod: dochodPrzykladowy });
 
 /* Odpowiedź w pierwszym zdaniu: kwoty z tego samego rachunku co przykład niżej.
    Składamy tu — Astro gubi spację obok {wyrażenia} na końcu linii. */
-const odpowiedz = `Prywatne L4 dla ${malymi(o.dopelniacz)}, czyli polisa od utraty dochodu, wypłaca `
+const odpowiedz = `Prywatne L4 dla ${malymi(o.dopelniacz)}, czyli polisa od utraty dochodu, wypłaca do `
   + `${zl(wynik.swiadczenie)} miesięcznie przy dochodzie ${zl(dochodPrzykladowy)} na B2B, a składka to szacunkowo `
   + `${zlZakres(wynik.skladkaOd, wynik.skladkaDo)} na miesiąc (wariant z wypłatą do ${MIESIECY_WYPLATY} miesięcy).`;
 

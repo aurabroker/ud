@@ -26,7 +26,7 @@ const PRZYKLADY = [10000, 18000, 30000, 50000].map((d) => ({
 const wzorzec = symuluj({ dochod: DOCHOD_PRZYKLADOWY });
 const lead = 'Polisa od utraty dochodu, potocznie „prywatne L4”, kosztuje przy dochodzie '
   + `${zl(DOCHOD_PRZYKLADOWY)} na B2B szacunkowo ${zlZakres(wzorzec.skladkaOd, wzorzec.skladkaDo)} miesięcznie `
-  + `i wypłaca ${zl(wzorzec.swiadczenie)} co miesiąc (wariant z wypłatą do ${MIESIECY_WYPLATY} miesięcy). `
+  + `i wypłaca do ${zl(wzorzec.swiadczenie)} co miesiąc (wariant z wypłatą do ${MIESIECY_WYPLATY} miesięcy). `
   + 'Wpisz własny dochód, a kalkulator przeliczy te kwoty i pokaże, ile wypłaci ZUS na zwolnieniu. '
   + 'To symulacja poglądowa, nie oferta.';
 
@@ -127,6 +127,7 @@ const jsonld = graf([
         <p data-odpowiedz class="text-[1.12rem] leading-relaxed text-tekst-drugi max-w-[38em] mt-5 mb-0">
           {lead}
         </p>
+        <p class="text-[15px] mt-3 mb-0"><a href="/prywatne-l4/" class="font-semibold text-akcent-hover hover:text-akcent-ciemny">Prywatne L4: co to jest, ile kosztuje i kiedy wypłaca →</a></p>
       </div>
       <div class="w-full">
         <Kalkulator client:idle zOdkladaniem />

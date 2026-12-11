@@ -160,7 +160,7 @@ const przyklad = symuluj({ dochod: DOCHOD_PRZYKLADOWY });
 
 /* Zdania z kwotami składamy tutaj — Astro gubi spację obok {wyrażenia} na końcu linii. */
 const lead = 'Страхування від втрати доходу, в народі «приватний лікарняний (prywatne L4)», за доходу '
-  + `${zl(DOCHOD_PRZYKLADOWY)} на B2B виплачує ${zl(przyklad.swiadczenie)} щомісяця, а внесок становить `
+  + `${zl(DOCHOD_PRZYKLADOWY)} на B2B виплачує до ${zl(przyklad.swiadczenie)} щомісяця, а внесок становить `
   + `орієнтовно ${zlZakres(przyklad.skladkaOd, przyklad.skladkaDo)} на місяць (варіант із виплатою до `
   + `${MIESIECY_WYPLATY} місяців). Допомогу по хворобі від ZUS на B2B рахують від задекларованої бази внесків, `
   + `а не від того, що ви реально заробляєте. Виплата за полісом — до ${b2b}% доходу на B2B і до ${etat}% `

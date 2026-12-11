@@ -57,7 +57,7 @@ const przyklad = symuluj({ dochod: DOCHOD_PRZYKLADOWY });
 
 /* Zdanie-odpowiedź pod H1: co to jest, ile kosztuje i ile wypłaca dla dochodu z karty
    kalkulatora. Składamy je tutaj — Astro gubi spację obok {wyrażenia} na końcu linii. */
-const lead = 'Ubezpieczenie utraty dochodu, potocznie „prywatne L4”, wypłaca '
+const lead = 'Ubezpieczenie utraty dochodu, potocznie „prywatne L4”, wypłaca do '
   + `${zl(przyklad.swiadczenie)} co miesiąc przy dochodzie ${zl(DOCHOD_PRZYKLADOWY)} na B2B, a składka to szacunkowo `
   + `${zlZakres(przyklad.skladkaOd, przyklad.skladkaDo)} miesięcznie (wariant z wypłatą do `
   + `${MIESIECY_WYPLATY} miesięcy). Zasiłek z ZUS na B2B liczy się od zadeklarowanej podstawy, nie od tego, `
@@ -100,6 +100,9 @@ const hero = obrazHero();
           </a>
           <a href="/wylaczenia/" class="border-[1.5px] border-akcent text-akcent-ciemny bg-tlo px-8 py-[14px] font-semibold hover:bg-tlo-jasne">
             Zobacz, co nie jest objęte
+          </a>
+          <a href="/prywatne-l4/" class="self-center font-semibold text-akcent-hover hover:text-akcent-ciemny px-1 py-3">
+            Co to jest prywatne L4?
           </a>
         </div>
         <ul class="flex flex-wrap gap-x-7 gap-y-2 mt-9 text-[14px] text-tekst-drugi list-none m-0 p-0">
