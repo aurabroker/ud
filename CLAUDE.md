@@ -1273,8 +1273,9 @@ w panelu „—"), zero wpisów w `ud_errors`. Pierwszy wniosek ze źródłem pr
 z ChatGPT (`utm_source=chatgpt.com` — ChatGPT sam dokleja ten parametr do
 podawanych linków), więc w Statystykach to „Inne: chatgpt.com". Na żywej
 stronie: parametry jadą w adresie przez kalkulator do wniosku, magazyny
-przeglądarki puste. Zdanie do polityki prywatności czeka na prawnika
-(propozycja w raporcie z 20.11.2026) — nie publikuj go bez akceptacji.
+przeglądarki puste. Zdanie do polityki prywatności z 20.11.2026 weszło do
+wspólnej propozycji z etapem 1b („Prawnik — odpowiedzi z 11.12.2026" niżej) —
+nie publikuj go bez akceptacji brzmienia.
 
 | Element | Co robi |
 |---|---|
@@ -1441,10 +1442,10 @@ ostatniego kroku bez okienka awarii, magazyny puste (wniosku nie wysyłano).
 Panel: `/health` na `app.utratadochodu.pl` → `v.0.81`. **Nie sprawdzone:**
 prawdziwy wniosek z `form_data.zrodlo.strona_wejscia` (pierwszy przyjdzie od
 klienta) i jakie hosty podają naprawdę Gemini, Copilot i aplikacja Google na
-Androidzie. **Zdania do polityki prywatności i klauzuli o stronie
-wejścia i domenie odsyłacza (raport z 10.12.2026) nie są opublikowane** —
-właściciel dostał je dopiero w tym raporcie, więc na stronę idą po
-potwierdzeniu, że prawnik widział to brzmienie.
+Androidzie. **Zdania do polityki prywatności i klauzuli nie są
+opublikowane.** 11.12.2026 prawnik odpowiedział na pytania („Prawnik —
+odpowiedzi z 11.12.2026" niżej), ale samego brzmienia jeszcze nie widział —
+poszło do niego tego dnia; na stronę idzie dopiero po jego akceptacji.
 
 | Gdzie | Nazwa | Wartość |
 |---|---|---|
@@ -1599,13 +1600,72 @@ Rzeczy, które łatwo „poprawić" na gorsze:
   WYŁĄCZNIE z tablicy `strony` funkcji SQL — bez odejmowania od wierszy
   rodzajów (obie tablice są cięte limitem osobno).
 
+#### Prawnik — odpowiedzi z 11.12.2026
+
+Pytania z raportu z 10.12.2026, odpowiedzi przekazał właściciel. Nie
+„poprawiaj" niczego wbrew nim:
+
+1. **Pomiar źródła nie potrzebuje zgody na cookies** (art. 399 PKE) — skrypt
+   czyta `document.referrer` i adres, niczego nie zapisuje w urządzeniu.
+   „Odrzucam wszystkie" go nie wyłącza i nie ma wyłączać. Identyfikator
+   kliknięcia reklamy (`gclid`, `gbraid`, `wbraid`) dalej tylko za zgodą
+   marketingową — to decyzja z etapu 1, tej odpowiedzi nie dotyczy.
+2. **Podstawa: art. 6 ust. 1 lit. f RODO** — wystarcza.
+3. **Strona wejścia, także wpis o chorobie, to nie są dane o zdrowiu**
+   (art. 9) — bez ograniczania widoczności na karcie klienta i bez wyjątków
+   dla bloga.
+4. **Sama domena odsyłacza wystarcza** jako ograniczenie (pracodawca, poczta
+   firmowa).
+5. **Retencja: 3 lata** — `form_data.zrodlo` od złożenia wniosku, wiersz
+   `ud_klikniecia` od kliknięcia (niżej).
+6. **Polityka cookies bez zmian** — nie opisuje, że GA4, Ads i Pixel po
+   zgodzie widzą `odsylacz` i `wejscie` w adresach.
+7. **Zdanie klauzuli „Niczego nie zapisujemy na Twoim urządzeniu"
+   wystarcza.**
+8. „Do której treści" — prawnik poprosił o same zdania. Propozycja
+   z 11.12.2026: polityka prywatności (pkt 2 — nowa pozycja „Źródło wizyty",
+   pkt 3 — cel z art. 6 ust. 1 lit. f, pkt 5 — 3 lata) i klauzula
+   informacyjna (cel „Źródło wizyty" i okres przechowywania); brzmienie
+   w raporcie z 11.12.2026. **Do akceptacji brzmienia nie publikuj** ani jej,
+   ani propozycji z 20.11.2026 (weszła do tej).
+
+**Retencja — `ud_zrodlo_retencja()`** (migracja `…_zrodlo_retencja.sql`).
+pg_cron `zrodlo-retencja` codziennie o 02:40 UTC, zakładany **włączony**
+(najstarsze dane: kliknięcie z 11.11.2026, wniosek ze źródłem z 22.11.2026 —
+pierwsze usunięcia w listopadzie 2029; wyłączone zadanie zostałoby
+zapomniane). Kasuje wiersze `ud_klikniecia` starsze niż 3 lata, a z wniosków
+starszych niż 3 lata zdejmuje **samo pole** `form_data.zrodlo` — reszta
+wniosku żyje według zasad kartoteki. Wynik: `{"klikniecia": n, "wnioski": n}`.
+
+- **`UPDATE` ustawia wyłącznie `form_data`.** Na `ud_clients` stoi wyzwalacz
+  CRM `crm_ud_klient_do_crm` (spoza tego repozytorium, `AFTER INSERT OR
+  UPDATE OF full_name, email, phone`) — dopisanie do `SET` którejś z tych
+  kolumn odpaliłoby go dla każdego starego klienta.
+- `form_data` innego typu niż obiekt jest pomijane (na napisie `?` zwraca
+  prawdę, a `-` rzuca wyjątek, który zatrzymałby całą retencję).
+- `lock_timeout` 5 s: wiersz zablokowany przez panel nie trzyma zadania;
+  przebieg odpada i wraca następnej nocy.
+- Wniosek bez źródła panel pokazuje jako „Brak danych" — `OPIS_BRAKU` nie
+  wymienia jeszcze powodu „źródło starsze niż 3 lata usunięte"; do
+  dopisania przed listopadem 2029.
+
+Test: `pnpm test:zrodlo-retencja` w `apps/panel` (jednorazowy Postgres,
+wyzwalacz jak produkcyjny, blokada wiersza z drugiej sesji); 13 mutacji
+migracji — 13 czerwonych.
+
+**Stan na 11.12.2026: NIE wdrożone** — migracja czeka na słowo właściciela.
+MCP może poprosić o potwierdzenie (ciało funkcji ma `DELETE` i `UPDATE`);
+wtedy SQL Editor. Po wdrożeniu: md5 treści funkcji, uprawnienia (tylko
+`service_role`), zadanie crona, nazwa pliku = wersja w bazie.
+
 #### Skutki uboczne i ograniczenia
 
 - **Adresy z parametrami ma teraz każda wizyta z innej strony**, czyli
   większość ruchu z wyszukiwarek — nie tylko ruch z kampanii. Po zgodzie na
   cookies GA4, Ads i Pixel widzą `odsylacz` i `wejscie` w adresach kolejnych
-  stron (także wpis o chorobie jako stronę wejścia). Decyzja właściciela
-  i pytanie do prawnika, nie usterka. Roboty nie klikają — HTML ma czyste
+  stron (także wpis o chorobie jako stronę wejścia). Decyzja właściciela,
+  nie usterka; prawnik (11.12.2026): polityka cookies nie musi tego opisywać.
+  Roboty nie klikają — HTML ma czyste
   adresy, a strony mają `canonical` bez zapytania.
 - Po wyzwaniu Cloudflare odsyłacz jest nasz — źródło takiej wizyty przepada.
 - Prawy przycisk → „Otwórz w nowej karcie" i długie przytrzymanie nie
@@ -1614,8 +1674,8 @@ Rzeczy, które łatwo „poprawić" na gorsze:
   wejścia (skrypt jej tam nie wpisuje); wniosek — ma.
 - Odnośnik ze strony Leadenhall albo z `app.utratadochodu.pl` to nowe
   wejście („Inne: <host>").
-- `ud_klikniecia` nie ma retencji; `form_data.zrodlo` żyje tak długo jak
-  klient w kartotece.
+- Retencja: 3 lata (prawnik, 11.12.2026) — `ud_zrodlo_retencja()`, opis
+  w „Prawnik — odpowiedzi z 11.12.2026".
 
 #### Wdrożenie — kolejność (wykonane 10.12.2026)
 
