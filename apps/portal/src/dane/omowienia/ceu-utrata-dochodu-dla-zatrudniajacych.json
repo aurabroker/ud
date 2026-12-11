@@ -85,23 +85,23 @@
           "zrodlo": "§ 18 pkt 3–6"
         },
         {
-          "tekst": "Wyłączone są także: ciąża i poród; wyścigi i rajdy samochodowe lub motocyklowe; sport zawodowy lub płatny; wojna; terroryzm z użyciem broni jądrowej, chemicznej lub biologicznej; reakcja jądrowa i promieniowanie.",
+          "tekst": "Wyłączone są także: ciąża i poród; czynny udział w wyścigach lub rajdach pojazdów mechanicznych, niezależnie od ich rodzaju; sport zawodowy lub płatny; wojna; terroryzm z użyciem broni jądrowej, chemicznej lub biologicznej; reakcja jądrowa i promieniowanie.",
           "zrodlo": "§ 18 pkt 7–12"
         },
         {
-          "tekst": "Niebezpieczne aktywności są wyłączone, o ile w Polisie nie potwierdzono ochrony. Lista ma trzy grupy.",
+          "tekst": "Niebezpieczne aktywności są wyłączone, o ile w Polisie jednoznacznie nie potwierdzono ochrony. Lista ma trzy grupy.",
           "zrodlo": "§ 19"
         },
         {
-          "tekst": "Aktywności powietrzne, np. BASE jumping, skoki na linie, szybownictwo i spadochroniarstwo.",
+          "tekst": "Aktywności powietrzne, np. BASE jumping, skoki na bungee, szybownictwo i skoki spadochronowe.",
           "zrodlo": "§ 19, grupa powietrzna"
         },
         {
-          "tekst": "Aktywności lądowe, np. jazda poza trasami, skuter śnieżny, quad, motocykl o pojemności powyżej 125 cm³ (chyba że to środek pracy w ubezpieczonym zawodzie), wspinaczka górska, speleologia, BMX, motocross, kolarstwo górskie i polowanie z bronią palną.",
+          "tekst": "Aktywności lądowe, np. jazda na nartach lub snowboardzie poza wyznaczoną trasą albo stylem dowolnym, skuter śnieżny, jazda terenowa na quadzie, jazda na motocyklu o pojemności powyżej 125 cm³ w charakterze kierującego (za wyjątkiem jazdy w ramach zawodu wskazanego w umowie ubezpieczenia), wspinaczka górska, wędrówki po jaskiniach lub grotach, BMX, motocross, kolarstwo górskie i łowiectwo z użyciem broni palnej.",
           "zrodlo": "§ 19, grupa lądowa"
         },
         {
-          "tekst": "Aktywności wodne, np. pływanie po otwartym morzu dalej niż 200 m od brzegu, skuter wodny, surfing, kitesurfing, nurkowanie poniżej 30 m, freediving, skoki z klifów, wakeboarding i kajakarstwo górskie.",
+          "tekst": "Aktywności wodne, np. pływanie po otwartym morzu dalej niż 200 m od brzegu, skuter wodny, surfing, kitesurfing, nurkowanie z akwalungiem (przekraczające głębokość 30 m), freediving, skoki do wody ze skał, wakeboarding i kajakarstwo górskie.",
           "zrodlo": "§ 19, grupa wodna"
         },
         {
@@ -115,7 +115,7 @@
       "naglowek": "Od kiedy wypłaca? Okres wyczekiwania",
       "punkty": [
         {
-          "tekst": "Okres oczekiwania wyraża się w dniach, a jego długość wpisuje Polisa.",
+          "tekst": "Okres oczekiwania wyraża się w dniach i liczy od dnia wystąpienia niezdolności; w tym czasie świadczenia nie są należne.",
           "zrodlo": "§ 29 pkt 4"
         },
         {

@@ -75,8 +75,8 @@
           "zrodlo": "§ 10"
         },
         {
-          "tekst": "Zakażenie wirusem HIV ani WZW nie występuje wśród wyłączeń z § 9 i § 11. Niezdolność do pracy, do której doprowadzi, ocenia się na zasadach ogólnych. Osobne świadczenie za samo zakażenie po kontakcie z krwią w pracy dają warunki szczególne LW048.",
-          "zrodlo": "§ 9 i § 11"
+          "tekst": "Zakażenie wirusem HIV ani WZW nie występuje wśród wyłączeń z § 9 i § 11. Niezdolność do pracy, do której doprowadzi, ocenia się na zasadach ogólnych. Osobne świadczenie za samo zakażenie po niezamierzonym kontakcie z krwią lub płynami ustrojowymi w pracy albo przy ratowaniu życia dają warunki szczególne LW048.",
+          "zrodlo": "§ 9 i § 11; LW048 § 2 ust. 1 i 4"
         }
       ]
     },
@@ -101,7 +101,7 @@
           "zrodlo": "§ 9 ust. 5"
         },
         {
-          "tekst": "Umowa nie pokrywa roszczeń spowodowanych przez wojnę i działania zbrojne, reakcję jądrową i promieniowanie, akt terrorystyczny z użyciem broni nuklearnej, chemicznej lub biologicznej ani służbę w formacjach zbrojnych.",
+          "tekst": "Umowa nie pokrywa roszczeń spowodowanych przez wojnę i działania zbrojne, reakcję jądrową i promieniowanie, akt terrorystyczny pociągający za sobą użycie, zamysł użycia lub groźbę użycia jakiejkolwiek broni nuklearnej, urządzenia lub środka chemicznego albo biologicznego ani służbę w formacjach zbrojnych.",
           "zrodlo": "§ 11 ust. 1 lit. a–d"
         },
         {
@@ -147,7 +147,7 @@
           "zrodlo": "§ 7 ust. 4"
         },
         {
-          "tekst": "Ochrona zaczyna się o godzinie 00:01 w dniu rozpoczęcia okresu ubezpieczenia. Jeśli pierwsza rata była wymagalna przed tym dniem i nie została opłacona, ochrona nie zaczyna się, a umowa kończy się po 14 dniach.",
+          "tekst": "Ochrona zaczyna się o godzinie 00:01 w dniu rozpoczęcia okresu ubezpieczenia. Jeśli termin płatności składki lub jej pierwszej raty wyznaczono przed tym dniem, a składka (rata) nie została opłacona, ochrona nie zaczyna się, a umowa ulega automatycznemu rozwiązaniu z upływem 14 dni od wyznaczonego terminu płatności. Jeśli składkę opłacono przed upływem tych 14 dni, ochrona zaczyna się od dnia następnego po opłaceniu.",
           "zrodlo": "§ 15 ust. 1 i 2"
         },
         {

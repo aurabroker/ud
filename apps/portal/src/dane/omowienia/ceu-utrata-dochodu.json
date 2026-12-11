@@ -17,7 +17,7 @@
           "zrodlo": "§ 29 pkt 12"
         },
         {
-          "tekst": "Ubezpieczonym może być też osoba prowadząca jednoosobową działalność gospodarczą na księdze przychodów i rozchodów lub ewidencji przychodów, która nie zatrudnia innych osób.",
+          "tekst": "Ubezpieczonym może być też osoba prowadząca jednoosobową działalność gospodarczą na księdze przychodów i rozchodów lub ewidencji przychodów, która nie zatrudnia innych osób, chyba że zatrudniona osoba „nie generuje przychodu na rzecz Ubezpieczonego oraz nie przejmuje obowiązków Ubezpieczonego w przypadku jego niezdolności”.",
           "zrodlo": "§ 29 pkt 12"
         },
         {
@@ -51,7 +51,7 @@
           "zrodlo": "§ 5 ust. 2, § 14 i § 15"
         },
         {
-          "tekst": "Czasowa niezdolność musi dawać szansę na powrót do zawodu i trwać w chwili zgłoszenia. Wypadek albo choroba, która ją spowodowała, musi ujawnić się w okresie ubezpieczenia, a niezdolność trwa nieprzerwanie przez cały okres oczekiwania.",
+          "tekst": "Czasowa niezdolność musi dawać szansę na powrót do zawodu. Wypadek albo choroba, która ją spowodowała, musi ujawnić się w okresie ubezpieczenia, a niezdolność trwa nieprzerwanie przez cały okres oczekiwania.",
           "zrodlo": "§ 7 ust. 1–2 pkt 1–2"
         },
         {
@@ -97,7 +97,7 @@
           "zrodlo": "§ 18 pkt 3–6"
         },
         {
-          "tekst": "Wyłączone są także: ciąża i poród; wyścigi i rajdy samochodowe lub motocyklowe; sport zawodowy lub płatny; wojna; terroryzm z użyciem broni jądrowej, chemicznej lub biologicznej; reakcja jądrowa i promieniowanie.",
+          "tekst": "Wyłączone są także: ciąża i poród; czynny udział w wyścigach lub rajdach pojazdów mechanicznych, niezależnie od ich rodzaju; sport zawodowy lub płatny; wojna; terroryzm z użyciem broni jądrowej, chemicznej lub biologicznej; reakcja jądrowa i promieniowanie.",
           "zrodlo": "§ 18 pkt 7–12"
         },
         {
@@ -105,15 +105,15 @@
           "zrodlo": "§ 19"
         },
         {
-          "tekst": "Aktywności powietrzne, np. BASE jumping, skoki na linie, szybownictwo i spadochroniarstwo.",
+          "tekst": "Aktywności powietrzne, np. BASE jumping, skoki na bungee, szybownictwo i skoki spadochronowe.",
           "zrodlo": "§ 19, grupa powietrzna"
         },
         {
-          "tekst": "Aktywności lądowe, np. jazda poza trasami, skuter śnieżny, quad, motocykl o pojemności powyżej 125 cm³ (chyba że to środek pracy w ubezpieczonym zawodzie), wspinaczka górska, speleologia, BMX, motocross, kolarstwo górskie i polowanie z bronią palną.",
+          "tekst": "Aktywności lądowe, np. jazda na nartach lub snowboardzie poza wyznaczoną trasą albo stylem dowolnym, skuter śnieżny, jazda terenowa na quadzie, jazda na motocyklu o pojemności powyżej 125 cm³ w charakterze kierującego (za wyjątkiem jazdy w ramach zawodu wskazanego w umowie ubezpieczenia), wspinaczka górska, wędrówki po jaskiniach lub grotach, BMX, motocross, kolarstwo górskie i łowiectwo z użyciem broni palnej.",
           "zrodlo": "§ 19, grupa lądowa"
         },
         {
-          "tekst": "Aktywności wodne, np. pływanie po otwartym morzu dalej niż 200 m od brzegu, skuter wodny, surfing, kitesurfing, nurkowanie poniżej 30 m, freediving, skoki z klifów, wakeboarding i kajakarstwo górskie.",
+          "tekst": "Aktywności wodne, np. pływanie po otwartym morzu dalej niż 200 m od brzegu, skuter wodny, surfing, kitesurfing, nurkowanie z akwalungiem (przekraczające głębokość 30 m), freediving, skoki do wody ze skał, wakeboarding i kajakarstwo górskie.",
           "zrodlo": "§ 19, grupa wodna"
         },
         {
@@ -127,7 +127,7 @@
       "naglowek": "Od kiedy wypłaca? Okres wyczekiwania",
       "punkty": [
         {
-          "tekst": "Okres oczekiwania wyraża się w dniach, a jego długość wpisuje Polisa. Przy umowie obejmującej przychód z umowy o pracę nie może być krótszy niż 180 dni.",
+          "tekst": "Okres oczekiwania wyraża się w dniach i liczy od dnia wystąpienia niezdolności; w tym czasie świadczenia nie są należne. Przy umowie obejmującej przychód z umowy o pracę nie może być krótszy niż 180 dni.",
           "zrodlo": "§ 29 pkt 4"
         },
         {
