@@ -3787,6 +3787,43 @@ które zgodę ma — nie z kartoteki klientów.
 
 ---
 
+## Język klienta: „prywatne L4” i odpowiedź pod H1 (od 11.12.2026, czeka na „wypychaj”)
+
+Zadanie właściciela: `PROMPT_ClaudeCode_jezyk_klienta_UD.md`. Dane z analityki
+z 8.12.2026: wejścia z ChatGPT rosną, lądują na OWU (ok. 35%), stronie głównej,
+wniosku i stronach zawodów, a na blogu — zero. Klienci szukają „prywatne L4”
+(Semrush, baza `pl`: 2 400 wyszukiwań miesięcznie wobec 1 600 dla
+„ubezpieczenie od utraty dochodu”). Indeks OpenAI bierze fragment zakotwiczony
+w H1, więc o cytowaniu decyduje ok. 200 znaków pod H1.
+
+- **Pod H1 stoi odpowiedź, nie instrukcja.** Akapit `data-odpowiedz` zaraz po
+  `</h1>` (ten sam selektor co `speakable` w `seo.ts`) na `/`, `/kalkulator/`,
+  `/jak-to-dziala/`, `/dokumenty/`, `/wylaczenia/`, `/prywatne-l4/` i stronach
+  zawodów: co to jest (polisa od utraty dochodu, potocznie „prywatne L4”), ile
+  kosztuje i ile wypłaca — kwoty z `symuluj()`. Kwota świadczenia zawsze z „do”
+  (to górna granica). Pilnuje tego `test/odpowiedz.spec.js` (pierwsze 200 znaków
+  po H1: „prywatne L4” albo kwota, bez trybu rozkazującego na początku).
+- **`DOCHOD_PRZYKLADOWY` w `symulacja.ts`** (18 000 zł) to jedno źródło dla
+  karty kalkulatora i zdań-odpowiedzi na stronie głównej i w kalkulatorze.
+- **`/prywatne-l4/`** — strona pod frazę klienta: przedział składki, zasiłek
+  z ZUS obok świadczenia (bez sumy), okres wyczekiwania z wyjątkiem szpitalnym,
+  wyłączenia z `wylaczenia.ts`, ramka zakupu online z tekstem `KUP_ONLINE`
+  (`?z=prywatne-l4`), FAQPage, wpis w `llms.txt`, link w stopce, ze strony
+  głównej i z kalkulatora. Test: `test/prywatne-l4.spec.js`.
+- **`<title>` i H1 starych stron zostały** — przynoszą ruch z ChatGPT.
+  Propozycje nowych tytułów czekają na decyzję właściciela (raport z 11.12.2026),
+  tak samo propozycje tytułów i zajawek 22 wpisów bloga (zajawka wpisu jest
+  pierwszym akapitem pod H1 i ma być odpowiedzią). Slugi zostają; zmieniony wpis
+  dostaje `zmieniono`, a zmianę trzeba powtórzyć w `aura_articles`.
+- **Przekład ukraiński** zdań-odpowiedzi: «приватний лікарняний (prywatne L4)»
+  przy pierwszym użyciu; nowe zdania czekają na sprawdzenie przez człowieka.
+- **Omówienia OWU `/dokumenty/<slug>/`** leżą na osobnej gałęzi
+  `jezyk-klienta/omowienia-owu` i NIE wchodzą na produkcję bez akceptacji
+  właściciela (a w razie wątpliwości prawnika). Treść w
+  `src/dane/omowienia/<slug>.json`, każdy punkt z paragrafem, sprawdzona przez
+  autora i osobnego weryfikatora w tekście OWU. PDF-y zostają pod tym samym
+  adresem, bez przekierowania i bez canonical na omówienie.
+
 ## Wersja ukraińska (`/uk/`) — na produkcji od 27.11.2026
 
 **Scalona do gałęzi produkcyjnej 27.11.2026 decyzją właściciela („puszczaj
