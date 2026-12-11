@@ -1,0 +1,204 @@
+---
+/**
+ * Omówienie jednego dokumentu OWU — `/dokumenty/<slug>/`.
+ *
+ * Treść leży w `src/dane/omowienia/<slug>.json` (schemat: test/omowienia-owu.spec.js).
+ * Każdy punkt ma źródło w tekście OWU (numer paragrafu, ustępu, klauzuli) i jest
+ * sprawdzony z tym tekstem — strona niczego nie dopowiada od siebie.
+ *
+ * PDF pod `/owu/<slug>.pdf` zostaje bez zmian: ten sam adres, bez przekierowania
+ * i bez `rel=canonical` na omówienie. Omówienie to osobna strona, która linkuje
+ * do PDF-u, kalkulatora, wniosku i zakupu online. Wiążący jest tekst PDF-u.
+ *
+ * Pole `uwagi` w pliku danych jest dla właściciela i prawnika — nie trafia do HTML-a.
+ */
+import Baza from '../../../layouts/Baza.astro';
+import { graf, organizacja, serwis, strona, okruszki } from '../../../lib/seo';
+import { FIRMA } from '../../../lib/firma';
+import { KUP_ONLINE, KUP_ONLINE_NA_STRONIE } from '../../../lib/kupOnline';
+import { slugDokumentu } from '../../../lib/owu';
+import dane from '../../../dane/dokumenty.json';
+
+interface Punkt { tekst: string; zrodlo: string }
+interface Sekcja { klucz: string; naglowek: string; punkty: Punkt[] }
+interface Omowienie {
+  slug: string;
+  dokumentId: string;
+  symbol: string;
+  coverholder: keyof typeof FIRMA.coverholderzyWg;
+  tytul: string;
+  h1: string;
+  opis: string;
+  odpowiedz: string;
+  sekcje: Sekcja[];
+  kartaProduktu?: string | null;
+  powiazane?: string[];
+  sprawdzono: string;
+}
+
+const MODULY = import.meta.glob<Omowienie>('../../../dane/omowienia/*.json', {
+  eager: true,
+  import: 'default',
+});
+const OMOWIENIA: Omowienie[] = Object.values(MODULY);
+
+export function getStaticPaths() {
+  const moduly = import.meta.glob<Omowienie>('../../../dane/omowienia/*.json', {
+    eager: true,
+    import: 'default',
+  });
+  return Object.values(moduly).map((o) => ({ params: { slug: o.slug }, props: { o } }));
+}
+
+const { o } = Astro.props as { o: Omowienie };
+const sciezka = `/dokumenty/${o.slug}/`;
+const tytul = `${o.tytul} | UtrataDochodu.pl`;
+
+/** Dokument z biblioteki po slugu — nazwa produktu bierze się stąd, nie z pliku omówienia. */
+const poSlugu = (slug: string) => dane.dokumenty.find((d) => slugDokumentu(d.tytul) === slug);
+const dokument = poSlugu(o.slug)!;
+const nazwaProduktu = dokument.tytul;
+
+const sciezkaOkruszkow = [
+  { nazwa: 'Strona główna', url: '/' },
+  { nazwa: 'Dokumenty', url: '/dokumenty/' },
+  { nazwa: nazwaProduktu, url: sciezka },
+];
+
+const jsonld = graf([
+  organizacja(),
+  serwis(),
+  okruszki(sciezkaOkruszkow),
+  strona({ url: sciezka, tytul: o.tytul, opis: o.opis, okruszki: sciezkaOkruszkow }),
+]);
+
+const sekcje = o.sekcje.filter((s) => s.punkty.length > 0);
+
+/** Zdanie bez drugiej kropki po nazwie kończącej się na „S.A.”. */
+const zdanie = (s: string) => (s.endsWith('.') ? s : `${s}.`);
+
+const coverholder = FIRMA.coverholderzyWg[o.coverholder];
+const kto = zdanie(
+  `${coverholder} jest coverholderem Lloyd’s i przedstawicielem ubezpieczyciela; ubezpieczycielem jest ${FIRMA.ubezpieczyciel}`,
+);
+const zastrzezenie = `To omówienie nie zastępuje ogólnych warunków ubezpieczenia. Wiążący jest tekst PDF-u (${o.symbol}); w razie różnic rozstrzyga on, nie ta strona.`;
+const sprawdzono = new Date(o.sprawdzono).toLocaleDateString('pl-PL', {
+  day: 'numeric', month: 'long', year: 'numeric',
+});
+const sprawdzonoZdanie = `Omówienie sprawdzono z tekstem OWU ${sprawdzono}. Przy każdym punkcie stoi numer jednostki, z której pochodzi.`;
+
+const adresPdf = `/owu/${o.slug}.pdf`;
+const adresKarty = o.kartaProduktu ? `/owu/${o.kartaProduktu}.pdf` : null;
+
+const powiazane = (o.powiazane ?? [])
+  .map((slug) => {
+    const d = poSlugu(slug);
+    if (!d) return null;
+    const maOmowienie = OMOWIENIA.some((x) => x.slug === slug);
+    return { nazwa: d.tytul, url: maOmowienie ? `/dokumenty/${slug}/` : `/owu/${slug}.pdf`, omowienie: maOmowienie };
+  })
+  .filter((x): x is { nazwa: string; url: string; omowienie: boolean } => x !== null);
+
+const KUP_ONLINE_ADRES = '/kup-online?z=omowienie-owu';
+---
+<Baza tytul={tytul} opis={o.opis} sciezka={sciezka} jsonld={jsonld}>
+  <div class="bg-tlo-jasne border-b border-linia">
+    <div class="max-w-[1200px] mx-auto px-5 py-14">
+      <nav aria-label="Okruszki" class="mb-5">
+        <ol class="flex flex-wrap gap-2 text-[13px] text-tekst-trzeci list-none m-0 p-0">
+          <li><a href="/" class="hover:text-akcent-ciemny">Strona główna</a></li>
+          <li aria-hidden="true">/</li>
+          <li><a href="/dokumenty/" class="hover:text-akcent-ciemny">Dokumenty</a></li>
+          <li aria-hidden="true">/</li>
+          <li aria-current="page" class="text-tekst-drugi">{nazwaProduktu}</li>
+        </ol>
+      </nav>
+      <h1 class="text-[clamp(1.9rem,4.6vw,2.8rem)] leading-[1.1] max-w-[19em] m-0">{o.h1}</h1>
+      <p data-odpowiedz class="text-[1.12rem] leading-relaxed text-tekst-drugi max-w-[42em] mt-5 mb-0">{o.odpowiedz}</p>
+      <p class="text-[15px] leading-relaxed text-tekst-drugi max-w-[42em] mt-4 mb-0">{zastrzezenie}</p>
+    </div>
+  </div>
+
+  <div class="max-w-[1200px] mx-auto px-5 py-12 grid gap-12 lg:grid-cols-[minmax(0,1fr)_21rem] items-start">
+    <article class="max-w-[44em] min-w-0 flex flex-col gap-10">
+      {sekcje.map((s) => (
+        <section aria-labelledby={`s-${s.klucz}`}>
+          <h2 id={`s-${s.klucz}`} class="text-[clamp(1.3rem,2.6vw,1.6rem)] pb-3 mb-5 border-b-2 border-akcent mt-0">
+            {s.naglowek}
+          </h2>
+          <ul class="m-0 pl-5 flex flex-col gap-3 text-[16px] leading-relaxed">
+            {s.punkty.map((p) => (
+              <li>{p.tekst}{' '}<span class="text-tekst-drugi whitespace-nowrap">({p.zrodlo})</span></li>
+            ))}
+          </ul>
+        </section>
+      ))}
+
+      <section aria-labelledby="s-pelny-tekst" class="border border-linia bg-tlo-jasne p-6">
+        <h2 id="s-pelny-tekst" class="text-[19px] font-semibold mt-0 mb-3">Pełny tekst dokumentu</h2>
+        <p class="text-[15.5px] leading-relaxed text-tekst-drugi mt-0 mb-4">{kto}</p>
+        <ul class="list-none m-0 p-0 flex flex-col gap-2 text-[15.5px]">
+          <li>
+            <a href={adresPdf} class="font-semibold text-akcent-hover underline decoration-linia-mocna underline-offset-2">Pełny tekst OWU (PDF)</a>
+            {' '}<span class="text-tekst-drugi">— {o.symbol}</span>
+          </li>
+          {adresKarty && (
+            <li>
+              <a href={adresKarty} class="font-semibold text-akcent-hover underline decoration-linia-mocna underline-offset-2">Karta produktu (IPID, PDF)</a>
+            </li>
+          )}
+          {powiazane.map((p) => (
+            <li>
+              <a href={p.url} class="font-semibold text-akcent-hover underline decoration-linia-mocna underline-offset-2">{p.nazwa}</a>
+              {' '}<span class="text-tekst-drugi">{p.omowienie ? '— omówienie' : '— PDF'}</span>
+            </li>
+          ))}
+        </ul>
+        <p class="text-[14px] leading-relaxed text-tekst-drugi mt-4 mb-0">{sprawdzonoZdanie}</p>
+      </section>
+    </article>
+
+    <aside class="lg:sticky lg:top-8 flex flex-col gap-6">
+      <div class="border-l-[3px] border-akcent bg-tlo-jasne p-6">
+        <h2 class="text-[17px] font-semibold mt-0 mb-2 leading-snug">Policz składkę</h2>
+        <p class="text-[14.5px] leading-relaxed text-tekst-drugi mt-0 mb-4">
+          Kalkulator pokaże przedział składki dla Twojego dochodu.
+        </p>
+        <a href="/kalkulator/" class="inline-block bg-akcent-ciemny text-white px-6 py-3 font-bold text-[14.5px] hover:bg-akcent-hover">
+          Otwórz kalkulator
+        </a>
+        <p class="text-[14.5px] leading-relaxed text-tekst-drugi mt-4 mb-0">
+          Chcesz złożyć wniosek? <a href="/wniosek/" class="font-semibold text-akcent-hover underline decoration-linia-mocna underline-offset-2">Przejdź do wniosku</a>.
+        </p>
+        <p class="text-[13px] leading-relaxed text-tekst-drugi mt-4 mb-0">
+          Wolisz porozmawiać? <a href={`tel:${FIRMA.telefon}`} class="font-semibold text-akcent-hover">{FIRMA.telefonWyswietlany}</a>
+        </p>
+      </div>
+
+      {KUP_ONLINE_NA_STRONIE && (
+        <div class="border-2 border-akcent bg-tlo-mocne p-6" data-kup-online>
+          <p class="font-mono text-[11px] tracking-[0.12em] uppercase text-akcent-ciemny font-semibold m-0 mb-3">
+            {KUP_ONLINE.etykieta}
+          </p>
+          <h2 class="text-xl m-0 mb-3">{KUP_ONLINE.naglowek}</h2>
+          <ul class="list-none m-0 mb-4 p-0 bg-tlo border border-linia-mocna text-[15px] leading-snug">
+            <li class="flex gap-3 px-4 py-3">
+              <span aria-hidden="true" class="font-bold text-akcent-ciemny">✓</span>
+              <span><strong>Online:</strong> {KUP_ONLINE.zakres.online}</span>
+            </li>
+            <li class="flex gap-3 px-4 py-3 border-t border-linia">
+              <span aria-hidden="true" class="font-bold text-alarm">✗</span>
+              <span><strong>Tylko w ofercie po wniosku:</strong> {KUP_ONLINE.zakres.tylkoWOfercie}</span>
+            </li>
+          </ul>
+          <p class="text-[15px] leading-relaxed text-tekst-drugi m-0 mb-5">{KUP_ONLINE.opis}</p>
+          <a href={KUP_ONLINE_ADRES} target="_blank" rel="noopener nofollow"
+             class="block text-center bg-tlo border-2 border-akcent-ciemny text-akcent-ciemny font-bold px-5 py-3.5 hover:bg-akcent-ciemny hover:text-white">
+            {KUP_ONLINE.odnosnik}&nbsp;→<span class="sr-only"> {KUP_ONLINE.nowaKarta}</span>
+          </a>
+          <p class="text-[13px] leading-relaxed text-tekst-drugi mt-3 mb-0">{KUP_ONLINE.dopisek}</p>
+        </div>
+      )}
+    </aside>
+  </div>
+</Baza>

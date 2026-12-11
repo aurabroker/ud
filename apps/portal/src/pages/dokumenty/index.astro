@@ -14,7 +14,14 @@ import Baza from '../../layouts/Baza.astro';
 import { graf, organizacja, serwis, strona, okruszki } from '../../lib/seo';
 import { FIRMA, COVERHOLDERZY } from '../../lib/firma';
 import dane from '../../dane/dokumenty.json';
-import { adresDokumentu } from '../../lib/owu';
+import { adresDokumentu, slugDokumentu } from '../../lib/owu';
+
+/** Dokumenty, do których jest omówienie (`src/dane/omowienia/<slug>.json`). */
+const OMOWIONE = new Set(
+  Object.values(
+    import.meta.glob<{ slug: string }>('../../dane/omowienia/*.json', { eager: true, import: 'default' }),
+  ).map((o) => o.slug),
+);
 
 const sciezka = '/dokumenty/';
 const tytul = 'Dokumenty — OWU i karty produktu | UtrataDochodu.pl';
@@ -107,10 +114,8 @@ const jsonld = graf([
         </h2>
         <ul class="list-none m-0 p-0 grid gap-4 grid-cols-[repeat(auto-fill,minmax(22rem,1fr))]">
           {g.dokumenty.map((d) => (
-            <li>
-              <a href={adresDokumentu(d.tytul)}
-                 class="flex gap-4 items-start border border-linia bg-tlo p-5 h-full
-                        hover:border-akcent hover:bg-tlo-jasne">
+            <li class="flex flex-col border border-linia bg-tlo h-full hover:border-akcent hover:bg-tlo-jasne">
+              <a href={adresDokumentu(d.tytul)} class="flex gap-4 items-start p-5 flex-1">
                 <span class="font-mono text-[10.5px] tracking-[0.08em] font-semibold text-white
                              bg-akcent-ciemny px-2 py-1 shrink-0 mt-0.5" aria-hidden="true">PDF</span>
                 <span class="min-w-0">
@@ -121,6 +126,12 @@ const jsonld = graf([
                   </span>
                 </span>
               </a>
+              {OMOWIONE.has(slugDokumentu(d.tytul)) && (
+                <p class="m-0 px-5 pb-4 pl-[4.6rem] text-[14px]">
+                  <a href={`/dokumenty/${slugDokumentu(d.tytul)}/`} class="font-semibold text-akcent-hover underline decoration-linia-mocna underline-offset-2">Omówienie</a>
+                  {' '}<span class="text-tekst-drugi">— co obejmuje, czego nie, od kiedy wypłaca</span>
+                </p>
+              )}
             </li>
           ))}
         </ul>
