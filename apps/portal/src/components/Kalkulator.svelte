@@ -36,14 +36,14 @@
    * Odkładanie (`zOdkladaniem`) istnieje tylko po polsku, na /kalkulator/.
    */
   import { onMount } from 'svelte';
-  import { symuluj, zl, zlZakres, LIMIT, MIESIECY_WYPLATY, MIESIECY_MAX, OKRESY, OPIS_KALIBRACJI, ZAKRES_DOCHODU }
+  import { symuluj, zl, zlZakres, LIMIT, MIESIECY_WYPLATY, MIESIECY_MAX, OKRESY, OPIS_KALIBRACJI, ZAKRES_DOCHODU, DOCHOD_PRZYKLADOWY }
     from '../lib/symulacja';
   import { ZUS_TEKST, ZASILEK_JDG } from '../lib/zus';
   import { ZUS_TEKST_UK, OPIS_KALIBRACJI_UK } from '../lib/uk';
   import { wZakresie } from '../lib/odkladanie';
   import Odkladanie from './Odkladanie.svelte';
 
-  let { dochodPoczatkowy = 18000, zawod = '', kompaktowy = false, zOdkladaniem = false, jezyk = 'pl' } = $props();
+  let { dochodPoczatkowy = DOCHOD_PRZYKLADOWY, zawod = '', kompaktowy = false, zOdkladaniem = false, jezyk = 'pl' } = $props();
 
   let dochod = $state(dochodPoczatkowy);
   let hivWzw = $state(false);

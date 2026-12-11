@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { sprawdzKalibracje, bledyKalibracji, MNOZNIK_HIV_WZW, ZAKRES_DOCHODU, LIMIT } from '../src/lib/symulacja.ts';
+import { sprawdzKalibracje, bledyKalibracji, MNOZNIK_HIV_WZW, ZAKRES_DOCHODU, LIMIT, DOCHOD_PRZYKLADOWY } from '../src/lib/symulacja.ts';
 import { SWIADCZENIE_MAX } from '../src/lib/granice.ts';
 import { ZAWODY } from '@ud/zawody';
 import { ZASILEK_JDG, ZUS_TEKST } from '../src/lib/zus.ts';
@@ -241,4 +241,17 @@ test.describe('walidator kalibracja.json (sprawdzKalibracje)', { tag: '@plik' },
     expect(bledyKalibracji(z((k) => { k.stawka = { dol: 0.01, srodek: 0.03, gora: 0.05 }; }))).toEqual([]);
     expect(bledyKalibracji(z((k) => { k.okresy = { 24: 1, 36: 1.25, 48: 1.5, 60: 1.75 }; }))).toEqual([]);
   });
+});
+
+test('pierwsze zdanie kalkulatora podaje przedział składki dla dochodu z karty', async ({ page }) => {
+  await page.goto('/kalkulator/');
+  const pierwsze = (await page.locator('[data-odpowiedz]').first().innerText()).replace(/\s+/g, ' ');
+  const dochod = DOCHOD_PRZYKLADOWY;
+  const suma = Math.round(dochod * 0.8);
+  expect(pierwsze).toContain(zakres(suma));
+  expect(pierwsze).toContain(`${grupuj(suma)} zł`);
+  expect(pierwsze).toMatch(/prywatne L4/);
+  expect(pierwsze).toMatch(/wypłatą do \d+ miesięcy/);
+  // Polecenie („Wpisz…") idzie dopiero po odpowiedzi.
+  expect(pierwsze.search(/Wpisz/)).toBeGreaterThan(pierwsze.indexOf(zakres(suma)));
 });

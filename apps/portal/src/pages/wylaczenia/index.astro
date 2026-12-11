@@ -81,6 +81,14 @@ const jsonld = graf([
 ]);
 
 const ile = ILE_POZYCJI;
+
+/* Odpowiedź na pytanie z tytułu idzie pierwsza, spis po niej. Składamy tutaj —
+   Astro gubi spację obok {wyrażenia} na początku linii. */
+const wstep = 'Polisa od utraty dochodu, potocznie „prywatne L4”, nie obejmuje m.in. ciąży i porodu '
+  + '(wyłączonych we wszystkich sześciu OWU), chorób psychicznych jako jedynej przyczyny niezdolności '
+  + '(w CEU także bez tego warunku), schorzeń leczonych w ciągu 24 miesięcy przed ubezpieczeniem, '
+  + 'zwyrodnień w Leadenhall i częściowej niezdolności do pracy. '
+  + `Poniżej ${ile} wyłączeń z sześciu OWU, zebranych w jednym miejscu, zanim wypełnisz wniosek.`;
 ---
 <Baza tytul={tytul} opis={opis} sciezka={sciezka} jsonld={jsonld}>
   <div class="bg-tlo-jasne border-b border-linia">
@@ -95,13 +103,7 @@ const ile = ILE_POZYCJI;
       <h1 class="text-[clamp(1.9rem,5vw,3rem)] leading-[1.08] max-w-[16em] m-0">
         Czego to ubezpieczenie nie obejmuje
       </h1>
-      <p data-odpowiedz class="text-[1.12rem] leading-relaxed text-tekst-drugi max-w-[42em] mt-6 mb-0">
-        {ile} wyłączeń z sześciu OWU, zebranych w jednym miejscu, zanim wypełnisz wniosek.
-        Najważniejsze z nich: ciąża i poród (wyłączone we wszystkich sześciu OWU), choroby
-        psychiczne jako jedyna przyczyna niezdolności (w CEU także bez tego warunku),
-        schorzenia leczone w ciągu 24 miesięcy przed ubezpieczeniem, zwyrodnienia
-        w Leadenhall i częściowa niezdolność do pracy.
-      </p>
+      <p data-odpowiedz class="text-[1.12rem] leading-relaxed text-tekst-drugi max-w-[42em] mt-6 mb-0">{wstep}</p>
       <p class="text-[15px] leading-relaxed text-tekst-drugi max-w-[42em] mt-4 mb-0">
         Lista jest streszczeniem, sprawdzonym z tekstem OWU {SPRAWDZONO}. Przy każdej pozycji
         podajemy paragrafy. Wiążącą treścią są ogólne warunki ubezpieczenia —

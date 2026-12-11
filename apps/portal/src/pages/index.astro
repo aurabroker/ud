@@ -2,7 +2,7 @@
 import Baza from '../layouts/Baza.astro';
 import Kalkulator from '../components/Kalkulator.svelte';
 import { kategorie, ZAWODY, liczebnik } from '@ud/zawody';
-import { symuluj, zl, zlZakres, MIESIECY_MAX, LIMIT_CEU_ZDANIE } from '../lib/symulacja';
+import { symuluj, zl, zlZakres, MIESIECY_MAX, MIESIECY_WYPLATY, LIMIT_CEU_ZDANIE, DOCHOD_PRZYKLADOWY } from '../lib/symulacja';
 import { SWIADCZENIE_MAX } from '../lib/granice';
 import { ZASILEK_JDG, ZUS_TEKST } from '../lib/zus';
 import { graf, organizacja, serwis, strona, faq } from '../lib/seo';
@@ -53,7 +53,15 @@ const PYTANIA = [
   },
 ];
 
-const przyklad = symuluj({ dochod: 18000 });
+const przyklad = symuluj({ dochod: DOCHOD_PRZYKLADOWY });
+
+/* Zdanie-odpowiedź pod H1: co to jest, ile kosztuje i ile wypłaca dla dochodu z karty
+   kalkulatora. Składamy je tutaj — Astro gubi spację obok {wyrażenia} na końcu linii. */
+const lead = 'Ubezpieczenie utraty dochodu, potocznie „prywatne L4”, wypłaca '
+  + `${zl(przyklad.swiadczenie)} co miesiąc przy dochodzie ${zl(DOCHOD_PRZYKLADOWY)} na B2B, a składka to szacunkowo `
+  + `${zlZakres(przyklad.skladkaOd, przyklad.skladkaDo)} miesięcznie (wariant z wypłatą do `
+  + `${MIESIECY_WYPLATY} miesięcy). Zasiłek z ZUS na B2B liczy się od zadeklarowanej podstawy, nie od tego, `
+  + 'co realnie zarabiasz. Świadczenie z polisy to do 80% dochodu na B2B i do 65% na umowie o pracę.';
 
 const jsonld = graf([
   organizacja(),
@@ -84,8 +92,7 @@ const hero = obrazHero();
           Ubezpieczenie utraty dochodu
         </h1>
         <p data-odpowiedz class="text-[clamp(1.05rem,2vw,1.2rem)] leading-relaxed text-tekst-drugi max-w-[32em] m-0">
-          Na B2B zasiłek z ZUS liczy się od zadeklarowanej podstawy, nie od tego, co realnie zarabiasz.
-          Polisa wypłaca co miesiąc do 80% dochodu na B2B i do 65% na umowie o pracę.
+          {lead}
         </p>
         <div class="flex flex-wrap gap-3 mt-9">
           <a href="/wniosek/" class="bg-akcent-ciemny text-white px-8 py-4 font-bold hover:bg-akcent-hover">
@@ -121,7 +128,7 @@ const hero = obrazHero();
 
     <div class="border border-linia overflow-x-auto">
       <table class="w-full border-collapse text-left min-w-[36rem]">
-        <caption class="sr-only">Miesięczny zasiłek z ZUS i świadczenie z polisy przy dochodzie 18 000 zł na B2B</caption>
+        <caption class="sr-only">Miesięczny zasiłek z ZUS i świadczenie z polisy przy dochodzie {zl(DOCHOD_PRZYKLADOWY)} na B2B</caption>
         <thead>
           <tr class="bg-tlo-jasne border-b border-linia-mocna">
             <th scope="col" class="font-mono text-[11px] tracking-[0.11em] uppercase font-semibold text-tekst-drugi px-6 py-4">Miesiąc na zwolnieniu</th>
@@ -131,7 +138,7 @@ const hero = obrazHero();
         </thead>
         <tbody>
           <tr>
-            <th scope="row" class="px-6 py-5 font-semibold text-[16px]">Dochód {zl(18000)} na B2B, duży ZUS z chorobowym</th>
+            <th scope="row" class="px-6 py-5 font-semibold text-[16px]">Dochód {zl(DOCHOD_PRZYKLADOWY)} na B2B, duży ZUS z chorobowym</th>
             <td class="px-6 py-5 font-mono text-xl font-semibold text-alarm">{zl(ZASILEK_JDG.duzy)}</td>
             <td class="px-6 py-5 font-mono text-xl font-semibold text-akcent-ciemny">{zl(przyklad.swiadczenie)}</td>
           </tr>

@@ -46,6 +46,12 @@ const opis = `Ile realnie dostaje ${malymi(o.mianownik)} na zwolnieniu i jak pol
 const dochodPrzykladowy = z.dochodPrzykladowy;
 const wynik = symuluj({ dochod: dochodPrzykladowy });
 
+/* Odpowiedź w pierwszym zdaniu: kwoty z tego samego rachunku co przykład niżej.
+   Składamy tu — Astro gubi spację obok {wyrażenia} na końcu linii. */
+const odpowiedz = `Prywatne L4 dla ${malymi(o.dopelniacz)}, czyli polisa od utraty dochodu, wypłaca `
+  + `${zl(wynik.swiadczenie)} miesięcznie przy dochodzie ${zl(dochodPrzykladowy)} na B2B, a składka to szacunkowo `
+  + `${zlZakres(wynik.skladkaOd, wynik.skladkaDo)} na miesiąc (wariant z wypłatą do ${MIESIECY_WYPLATY} miesięcy).`;
+
 const sciezkaOkruszkow = [
   { nazwa: 'Strona główna', url: '/' },
   { nazwa: 'Zawody', url: '/zawody/' },
@@ -130,7 +136,7 @@ const ogObraz = zdjecie
         Ubezpieczenie utraty dochodu dla {malymi(o.dopelniacz)}
       </h1>
       <p data-odpowiedz class="text-[clamp(1.05rem,2vw,1.16rem)] leading-relaxed text-tekst-drugi max-w-[34em] m-0">
-        {t?.wstep ?? `Na kontrakcie zasiłek chorobowy liczy się od zadeklarowanej podstawy ZUS, nie od tego, co ${malymi(o.mianownik)} realnie zarabia. Polisa wypłaca co miesiąc do 80% dochodu na B2B i do 65% na umowie o pracę.`}
+        {odpowiedz} {t?.wstep ?? `Na kontrakcie zasiłek chorobowy liczy się od zadeklarowanej podstawy ZUS, nie od tego, co ${malymi(o.mianownik)} realnie zarabia. Polisa wypłaca co miesiąc do 80% dochodu na B2B i do 65% na umowie o pracę.`}
       </p>
 
       <div class="flex flex-wrap gap-3 mt-8">

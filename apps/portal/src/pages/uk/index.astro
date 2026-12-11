@@ -18,7 +18,7 @@ import Baza from '../../layouts/Baza.astro';
 import Kalkulator from '../../components/Kalkulator.svelte';
 import { ZAWODY } from '@ud/zawody';
 import { ZAWODY_UK } from '../../dane/uk/zawody';
-import { symuluj, zl, zlZakres, LIMIT, MIESIECY_MAX } from '../../lib/symulacja';
+import { symuluj, zl, zlZakres, LIMIT, MIESIECY_MAX, MIESIECY_WYPLATY, DOCHOD_PRZYKLADOWY } from '../../lib/symulacja';
 import { SWIADCZENIE_MAX } from '../../lib/granice';
 import { ZASILEK_JDG, WYCZEKIWANIE_DOBROWOLNE_DNI } from '../../lib/zus';
 import { graf, organizacja, serwis, strona, faq } from '../../lib/seo';
@@ -156,11 +156,14 @@ const DLA_UKRAINCOW = [
   },
 ];
 
-const przyklad = symuluj({ dochod: 18000 });
+const przyklad = symuluj({ dochod: DOCHOD_PRZYKLADOWY });
 
 /* Zdania z kwotami składamy tutaj — Astro gubi spację obok {wyrażenia} na końcu linii. */
-const lead = 'На B2B допомогу по хворобі від ZUS рахують від задекларованої бази внесків, а не від '
-  + `того, що ви реально заробляєте. Поліс щомісяця виплачує до ${b2b}% доходу на B2B і до ${etat}% `
+const lead = 'Страхування від втрати доходу, в народі «приватний лікарняний (prywatne L4)», за доходу '
+  + `${zl(DOCHOD_PRZYKLADOWY)} на B2B виплачує ${zl(przyklad.swiadczenie)} щомісяця, а внесок становить `
+  + `орієнтовно ${zlZakres(przyklad.skladkaOd, przyklad.skladkaDo)} на місяць (варіант із виплатою до `
+  + `${MIESIECY_WYPLATY} місяців). Допомогу по хворобі від ZUS на B2B рахують від задекларованої бази внесків, `
+  + `а не від того, що ви реально заробляєте. Виплата за полісом — до ${b2b}% доходу на B2B і до ${etat}% `
   + 'за трудовим договором.';
 const zusWstep = `Допомога по хворобі — це ${ZUS_TEKST_UK.wzor}, а не 80% вашого доходу. За `
   + 'найнижчої бази різниця для фахівця на контракті сягає кільканадцяти тисяч злотих на місяць.';
@@ -248,7 +251,7 @@ const KAFELKI = ZAWODY_UK.map((z) => {
 
     <div class="border border-linia overflow-x-auto">
       <table class="w-full border-collapse text-left min-w-[36rem]">
-        <caption class="sr-only">Місячна допомога від ZUS і виплата за полісом при доході 18 000 zł на B2B</caption>
+        <caption class="sr-only">Місячна допомога від ZUS і виплата за полісом при доході {zl(DOCHOD_PRZYKLADOWY)} на B2B</caption>
         <thead>
           <tr class="bg-tlo-jasne border-b border-linia-mocna">
             <th scope="col" class="font-mono text-[11px] tracking-[0.11em] uppercase font-semibold text-tekst-drugi px-6 py-4">Місяць на лікарняному</th>
@@ -258,7 +261,7 @@ const KAFELKI = ZAWODY_UK.map((z) => {
         </thead>
         <tbody>
           <tr>
-            <th scope="row" class="px-6 py-5 font-semibold text-[16px]">Дохід {zl(18000)} на B2B, duży ZUS зі страхуванням на випадок хвороби</th>
+            <th scope="row" class="px-6 py-5 font-semibold text-[16px]">Дохід {zl(DOCHOD_PRZYKLADOWY)} на B2B, duży ZUS зі страхуванням на випадок хвороби</th>
             <td class="px-6 py-5 font-mono text-xl font-semibold text-alarm">{zl(ZASILEK_JDG.duzy)}</td>
             <td class="px-6 py-5 font-mono text-xl font-semibold text-akcent-ciemny">{zl(przyklad.swiadczenie)}</td>
           </tr>

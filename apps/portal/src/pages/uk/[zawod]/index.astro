@@ -45,6 +45,10 @@ const b2b = Math.round(LIMIT.b2b * 100);
  * przełamaniu linii obok {wyrażenia} i słowa sklejają się w pliku .md.
  * Każde jest przekładem zdania z polskiego szablonu `[zawod]/index.astro`.
  */
+const odpowiedz = `Приватний лікарняний (prywatne L4) для ${z.dopelniacz} — це поліс від втрати доходу: за доходу `
+  + `${zl(dochodPrzykladowy)} на B2B він виплачує ${zl(wynik.swiadczenie)} на місяць, а внесок становить `
+  + `орієнтовно ${zlZakres(wynik.skladkaOd, wynik.skladkaDo)} на місяць (варіант із виплатою до `
+  + `${MIESIECY_WYPLATY} місяців).`;
 const zusOdpowiedz = `Допомога по хворобі — це ${ZUS_TEKST_UK.wzor}, а не 80% доходу. На повному ZUS `
   + '(duży ZUS) з найнижчою базою і з добровільним страхуванням на випадок хвороби це '
   + `${zl(ZASILEK_JDG.duzy)} на місяць до оподаткування, незалежно від заробітку; ${ZUS_TEKST_UK.dopiski}.`;
@@ -120,7 +124,7 @@ const ogObraz = obraz
           Страхування від втрати доходу для {z.dopelniacz}
         </h1>
         <p data-odpowiedz class="text-[clamp(1.05rem,2vw,1.16rem)] leading-relaxed text-tekst-drugi max-w-[34em] m-0">
-          {z.wstep}
+          {odpowiedz} {z.wstep}
         </p>
 
         <div class="flex flex-wrap gap-3 mt-8">

@@ -2,7 +2,7 @@
 import Baza from '../../layouts/Baza.astro';
 import Kalkulator from '../../components/Kalkulator.svelte';
 import { graf, organizacja, serwis, strona, okruszki, faq } from '../../lib/seo';
-import { symuluj, zl, zlZakres, LIMIT, LIMIT_CEU_ZDANIE, MIESIECY_WYPLATY, MIESIECY_MAX, OKRESY, ZAKRES_DOCHODU, STAWKA } from '../../lib/symulacja';
+import { symuluj, zl, zlZakres, LIMIT, LIMIT_CEU_ZDANIE, MIESIECY_WYPLATY, MIESIECY_MAX, OKRESY, ZAKRES_DOCHODU, STAWKA, DOCHOD_PRZYKLADOWY } from '../../lib/symulacja';
 import { SWIADCZENIE_MAX } from '../../lib/granice';
 import { ZASILEK_JDG, ZUS_TEKST, WYCZEKIWANIE_DOBROWOLNE_DNI, OKRES_ZASILKOWY_DNI } from '../../lib/zus';
 import { PRZYKLAD, OPROCENTOWANIE, miesiaceDoKwoty, czasSlownie } from '../../lib/odkladanie';
@@ -20,6 +20,15 @@ const PRZYKLADY = [10000, 18000, 30000, 50000].map((d) => ({
   dochod: d,
   ...symuluj({ dochod: d }),
 }));
+
+/** Zdanie-odpowiedź pod H1: ten sam dochód i ten sam rachunek co karta kalkulatora
+ *  (DOCHOD_PRZYKLADOWY, symuluj()). Składamy je tutaj — Astro gubi spację obok {wyrażenia}. */
+const wzorzec = symuluj({ dochod: DOCHOD_PRZYKLADOWY });
+const lead = 'Polisa od utraty dochodu, potocznie „prywatne L4”, kosztuje przy dochodzie '
+  + `${zl(DOCHOD_PRZYKLADOWY)} na B2B szacunkowo ${zlZakres(wzorzec.skladkaOd, wzorzec.skladkaDo)} miesięcznie `
+  + `i wypłaca ${zl(wzorzec.swiadczenie)} co miesiąc (wariant z wypłatą do ${MIESIECY_WYPLATY} miesięcy). `
+  + 'Wpisz własny dochód, a kalkulator przeliczy te kwoty i pokaże, ile wypłaci ZUS na zwolnieniu. '
+  + 'To symulacja poglądowa, nie oferta.';
 
 /** Przykład właściciela do pytania „czy nie lepiej odkładać" — liczby z tego samego rachunku co symulator. */
 const ODKLADANIE = {
@@ -116,9 +125,7 @@ const jsonld = graf([
           Kalkulator ubezpieczenia utraty dochodu
         </h1>
         <p data-odpowiedz class="text-[1.12rem] leading-relaxed text-tekst-drugi max-w-[38em] mt-5 mb-0">
-          Podaj miesięczny dochód z działalności albo kontraktu B2B. Zobaczysz, ile
-          wypłaci ZUS na zwolnieniu, ile wypłacałaby polisa i ile może kosztować.
-          To symulacja poglądowa, nie oferta.
+          {lead}
         </p>
       </div>
       <div class="w-full">

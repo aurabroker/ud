@@ -175,6 +175,13 @@ export const LIMIT_CEU_ZDANIE = `W ubezpieczeniu CEU „Utrata dochodu” limit 
   + `${Math.round(LIMIT.ceu * 100)}% także przy samozatrudnieniu i kontrakcie B2B.`;
 
 /**
+ * Dochód, od którego startuje karta kalkulatora i dla którego strony podają
+ * przykład „w pierwszym zdaniu” (strona główna, /kalkulator/). Jedno miejsce:
+ * zdanie nad kartą i karta nie mogą liczyć dla dwóch różnych dochodów.
+ */
+export const DOCHOD_PRZYKLADOWY = 18000;
+
+/**
  * Zakres suwaka w kalkulatorze. Stoi tutaj, bo opis strony /kalkulator/ podaje
  * go słowami — przy osobnych liczbach opis obiecywał „od 5 000 do 100 000 zł",
  * a suwak kończył się na 60 000.

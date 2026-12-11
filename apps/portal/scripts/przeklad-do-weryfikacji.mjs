@@ -127,6 +127,7 @@ const SLOWNIK = [
   ['podstawa wymiaru składek', 'база нарахування внесків', /баз[аиу] нарахування внесків/],
   ['zasiłek chorobowy', 'допомога по хворобі', /допомог[аиу] по хворобі/, 'tak pisze ZUS w materiałach po ukraińsku'],
   ['ubezpieczenie chorobowe (w ZUS)', 'страхування на випадок хвороби', /страхування(м)? на випадок хвороби/, 'tak pisze ZUS w materiałach po ukraińsku'],
+  ['prywatne L4 (potoczna nazwa polisy od utraty dochodu)', 'приватний лікарняний (prywatne L4); przy pierwszym użyciu z oryginałem w nawiasie', /приватн\S+ лікарнян/, 'nazwa potoczna, nie nazwa produktu'],
   ['zwolnienie lekarskie, L4', 'лікарняний', /лікарнян/],
   ['preferencyjny ZUS', 'пільговий ZUS (preferencyjny ZUS)', /пільгов\S+ ZUS/],
   ['duży ZUS', 'duży ZUS (zostaje po polsku)', /duży ZUS/],
