@@ -1422,7 +1422,9 @@ Etap 1b zapisuje przy wniosku i przy kliknięciu „Kup online" **stronę wejśc
 i ograniczeniami: `PLAN-STRONA-WEJSCIA.md`.
 
 **Stan na 10.12.2026: WDROŻONE po „wypychaj" właściciela** („wszystko mamy
-zaakceptowane przez prawnika, możesz wypychać"). Migracje poszły przez MCP
+zaakceptowane przez prawnika, możesz wypychać" — akceptacja dotyczyła
+wdrożenia zbierania, nie brzmienia zdań do polityki prywatności i klauzuli;
+tych prawnik 10.12 nie widział, patrz niżej). Migracje poszły przez MCP
 bez potwierdzania (nie mają `DROP`) jako wersje `20261210092009` i
 `20261210092048` — pliki w repo noszą te same nazwy. Sprawdzone na
 produkcji: trzy kolumny `ud_klikniecia` (`text`, bez wartości domyślnej)
@@ -1650,8 +1652,9 @@ wniosku żyje według zasad kartoteki. Wynik: `{"klikniecia": n, "wnioski": n}`.
   dopisania przed listopadem 2029.
 
 Test: `pnpm test:zrodlo-retencja` w `apps/panel` (jednorazowy Postgres,
-wyzwalacz jak produkcyjny, blokada wiersza z drugiej sesji); 13 mutacji
-migracji — 13 czerwonych.
+wyzwalacz jak produkcyjny, blokada wiersza z drugiej sesji, domyślne
+uprawnienia Supabase — bez nich `revoke` tylko od `public` przechodził na
+zielono); 14 mutacji migracji — 14 czerwonych.
 
 **Stan na 11.12.2026: WDROŻONE** po „załóż zadanie i wypchnij" właściciela.
 Migracja przeszła przez MCP bez potwierdzania jako wersja `20261211121202`

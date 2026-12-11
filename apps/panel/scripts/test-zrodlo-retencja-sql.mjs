@@ -70,6 +70,11 @@ try {
       $$ begin insert into public.crm_log (klient) values (new.id); return new; end $$;
     create trigger crm_ud_klient_do_crm after insert or update of full_name, email, phone
       on public.ud_clients for each row execute function public.crm_atrapa();`);
+  // Domyślne uprawnienia jak w Supabase: każda nowa funkcja w public dostaje
+  // EXECUTE dla anon i authenticated. Bez tego migracja z samym
+  // `revoke … from public` przechodziła tu na zielono, a na produkcji funkcja
+  // byłaby do wywołania przez /rest/v1/rpc (przegląd z 11.12.2026).
+  sql('alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;');
   // Dwa razy: druga migracja nie może dołożyć drugiego zadania ani się wywalić.
   sql(RETENCJA);
   sql(RETENCJA);
