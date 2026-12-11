@@ -1653,10 +1653,14 @@ Test: `pnpm test:zrodlo-retencja` w `apps/panel` (jednorazowy Postgres,
 wyzwalacz jak produkcyjny, blokada wiersza z drugiej sesji); 13 mutacji
 migracji — 13 czerwonych.
 
-**Stan na 11.12.2026: NIE wdrożone** — migracja czeka na słowo właściciela.
-MCP może poprosić o potwierdzenie (ciało funkcji ma `DELETE` i `UPDATE`);
-wtedy SQL Editor. Po wdrożeniu: md5 treści funkcji, uprawnienia (tylko
-`service_role`), zadanie crona, nazwa pliku = wersja w bazie.
+**Stan na 11.12.2026: WDROŻONE** po „załóż zadanie i wypchnij" właściciela.
+Migracja przeszła przez MCP bez potwierdzania jako wersja `20261211121202`
+(plik w repo nosi tę samą nazwę). Sprawdzone na produkcji: treść funkcji =
+repozytorium (md5 ciała `a4487795…`), `SECURITY INVOKER`, `search_path=""`,
+`lock_timeout=5s`, wykonanie tylko `service_role` (anon i authenticated —
+nie), zadanie `zrodlo-retencja` jedno, włączone, `40 2 * * *`, właściciel
+`postgres`. Ręczne uruchomienie: `{"klikniecia": 0, "wnioski": 0}` — przed
+i po 41 kliknięć i 4 wnioski ze źródłem.
 
 #### Skutki uboczne i ograniczenia
 
