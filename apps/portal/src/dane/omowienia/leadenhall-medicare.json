@@ -1,0 +1,204 @@
+{
+  "slug": "leadenhall-medicare",
+  "dokumentId": "7ed59d7e-b28e-45d4-9453-7124efa8de18",
+  "symbol": "LW047/MEDICARE/PL/4",
+  "coverholder": "leadenhall",
+  "tytul": "Leadenhall MEDICARE LW047: zakres, wyłączenia, wypłata",
+  "h1": "Leadenhall MEDICARE (LW047): co obejmuje polisa dla personelu medycznego?",
+  "opis": "Omówienie OWU LW047 MEDICARE dla personelu medycznego: co obejmuje, czego nie, kiedy wypłaca świadczenie i jak działa okres wyczekiwania.",
+  "odpowiedz": "Leadenhall MEDICARE (LW047) to polisa od utraty dochodu dla personelu medycznego, potocznie „prywatne L4”. Po okresie wyczekiwania wypłaca świadczenie, gdy choroba lub uszkodzenie ciała odbiera zdolność do pracy.",
+  "sekcje": [
+    {
+      "klucz": "dla-kogo",
+      "naglowek": "Dla kogo jest ten produkt?",
+      "punkty": [
+        {
+          "tekst": "Warunki są przeznaczone dla personelu medycznego. OWU nie definiuje tego pojęcia; niezdolność do pracy ocenia się wobec zawodu określonego w pozycji 3 polisy.",
+          "zrodlo": "tytuł OWU; § 14 ust. 2"
+        },
+        {
+          "tekst": "Suma świadczeń z umowy jest ograniczona do krotności przychodu rocznego, określonej w pozycji 6 polisy. Miesięczne świadczenie nie może przekroczyć wskazanego w pozycji 5 polisy procentu przychodu miesięcznego.",
+          "zrodlo": "§ 2 ust. 1 i 3"
+        },
+        {
+          "tekst": "Ubezpieczyciel nie sprawdza przychodów przy zawarciu umowy. Gdy suma ubezpieczenia jest zawyżona względem przychodu, świadczenie wypłaca się na podstawie przychodów faktycznych.",
+          "zrodlo": "§ 2 ust. 5"
+        },
+        {
+          "tekst": "Przychód roczny to udokumentowany przychód z zawodu wpisanego w pozycji 3 polisy za 12 miesięcy przed zawarciem umowy, w rozumieniu przepisów o podatku dochodowym od osób fizycznych. Przychód miesięczny to jedna dwunasta przychodu rocznego.",
+          "zrodlo": "§ 14 ust. 15 i 16"
+        }
+      ]
+    },
+    {
+      "klucz": "co-obejmuje",
+      "naglowek": "Co obejmuje?",
+      "punkty": [
+        {
+          "tekst": "Ochrona składa się z dwóch części. Sekcja I dotyczy śmierci i inwalidztwa w następstwie nieszczęśliwego wypadku. Sekcja II dotyczy utraty dochodu.",
+          "zrodlo": "§ 3 i § 6"
+        },
+        {
+          "tekst": "Sekcja II obejmuje całkowitą okresową niezdolność do pracy i może być rozszerzona o całkowitą trwałą niezdolność do pracy.",
+          "zrodlo": "§ 6"
+        },
+        {
+          "tekst": "Całkowita okresowa niezdolność do pracy to całkowita niezdolność do wykonywania zawodu określonego w pozycji 3 polisy.",
+          "zrodlo": "§ 14 ust. 2"
+        },
+        {
+          "tekst": "Niezdolność jest objęta umową, gdy wywołała ją choroba lub uszkodzenie ciała, które wystąpiły w okresie ubezpieczenia, a sama niezdolność zaczęła się w okresie ubezpieczenia albo przed upływem 24 miesięcy od jego zakończenia. W drugim przypadku przyczyna nie może być objęta kontynuacją umowy.",
+          "zrodlo": "§ 7 ust. 3"
+        },
+        {
+          "tekst": "Jeśli niezdolność trwa przez cały okres odszkodowawczy, a na jego koniec choroba lub uszkodzenie ciała powodują całkowitą trwałą niezdolność do pracy, wypłaca się świadczenie wskazane w literze C pozycji 5 polisy. Warunkiem jest, że ubezpieczony żyje w dniu końca okresu odszkodowawczego.",
+          "zrodlo": "§ 8 ust. 1 i 2"
+        },
+        {
+          "tekst": "Wypłata świadczenia za całkowitą trwałą niezdolność wymaga pisemnego zobowiązania ubezpieczonego do zwrotu świadczenia, jeśli po wypłacie podejmie pracę w zawodzie z pozycji 3 polisy.",
+          "zrodlo": "§ 8 ust. 3"
+        },
+        {
+          "tekst": "Przerwa między okresami niezdolności do 26 tygodni nie rozdziela ich, jeśli powoduje je ta sama choroba lub to samo uszkodzenie ciała i wszystkie są objęte umową. Liczy się wtedy jedna niezdolność, z jednym okresem wyczekiwania i jednym okresem odszkodowawczym.",
+          "zrodlo": "§ 7 ust. 6"
+        },
+        {
+          "tekst": "Świadczenie za śmierć w następstwie nieszczęśliwego wypadku należy się, gdy śmierć nastąpiła w ciągu 12 miesięcy od wypadku.",
+          "zrodlo": "§ 4 ust. 2"
+        },
+        {
+          "tekst": "Za inwalidztwo wypłaca się procent kwoty z litery A pozycji 5 polisy, według tabeli uszczerbków. Inwalidztwo to utrata kończyny lub organu albo całkowita utrata ich funkcji, która wystąpi w ciągu dwunastu miesięcy od wypadku.",
+          "zrodlo": "§ 5 ust. 1; § 14 ust. 6"
+        },
+        {
+          "tekst": "Świadczenia z tytułu uszkodzenia ciała lub choroby spowodowanych korzystaniem z oprogramowania, wirusem komputerowym albo oszustwem komputerowym są objęte ochroną, z zachowaniem pozostałych warunków i wyłączeń umowy.",
+          "zrodlo": "§ 10"
+        },
+        {
+          "tekst": "Zakażenie wirusem HIV ani WZW nie występuje wśród wyłączeń z § 9 i § 11. Niezdolność do pracy, do której doprowadzi, ocenia się na zasadach ogólnych. Osobne świadczenie za samo zakażenie po kontakcie z krwią w pracy dają warunki szczególne LW049.",
+          "zrodlo": "§ 9 i § 11"
+        }
+      ]
+    },
+    {
+      "klucz": "wylaczenia",
+      "naglowek": "Czego nie obejmuje?",
+      "punkty": [
+        {
+          "tekst": "Świadczenie nie przysługuje, gdy roszczenie spowodowała choroba lub uszkodzenie ciała (albo ich następstwo), które w ciągu 24 miesięcy przed datą ciągłości z pozycji 7 polisy były przedmiotem konsultacji lekarskiej lub procedury medycznej. Wyjątek: postanowienia szczególne potwierdzone przez ubezpieczyciela. Wyłączenie ustaje wobec schorzenia, które po poprawie zdrowia nie wymagało ponownej konsultacji ani procedury przez nieprzerwane 24 miesiące po dacie ciągłości.",
+          "zrodlo": "§ 9 ust. 1 i 2"
+        },
+        {
+          "tekst": "Okresowa niezdolność nie jest objęta, gdy spowodowała ją albo przyczyniła się do niej choroba zwyrodnieniowa kręgosłupa lub stawów, zapalenie stawów albo inny proces zwyrodnieniowy kręgosłupa, stawów, kości, mięśni, ścięgien lub więzadeł, który w ciągu 24 miesięcy przed początkiem okresu ubezpieczenia był przedmiotem konsultacji lekarskiej lub procedury medycznej.",
+          "zrodlo": "§ 9 ust. 3"
+        },
+        {
+          "tekst": "Całkowita trwała niezdolność nie jest objęta, gdy spowodowała ją albo przyczyniła się do niej choroba zwyrodnieniowa albo inny proces zwyrodnieniowy opisany wyżej.",
+          "zrodlo": "§ 9 ust. 4"
+        },
+        {
+          "tekst": "Świadczenia za okresową i trwałą niezdolność nie przysługują, gdy jedyną przyczyną niezdolności jest „neuroza, psychoneuroza, psychopatia lub psychoza, stany lękowe, stres, przemęczenie, choroby umysłowe lub rozstrój emocjonalny jakiegokolwiek typu”.",
+          "zrodlo": "§ 9 ust. 5"
+        },
+        {
+          "tekst": "Umowa nie pokrywa roszczeń spowodowanych przez wojnę i działania zbrojne, reakcję jądrową i promieniowanie, akt terrorystyczny z użyciem broni nuklearnej, chemicznej lub biologicznej ani służbę w formacjach zbrojnych.",
+          "zrodlo": "§ 11 ust. 1 lit. a–d"
+        },
+        {
+          "tekst": "Nie są objęte samobójstwo, samookaleczenie i stan niepoczytalności, śmierć naturalna, celowe narażenie się na szczególnie wysokie ryzyko utraty życia (z wyjątkiem ratowania życia ludzkiego) ani przestępstwo umyślne.",
+          "zrodlo": "§ 11 ust. 1 lit. e, f, h, i"
+        },
+        {
+          "tekst": "Nie są objęte ciąża i poród oraz powikłania z nimi związane, inne niż uszkodzenia ciała objęte umową.",
+          "zrodlo": "§ 11 ust. 1 lit. g"
+        },
+        {
+          "tekst": "Nie jest objęte pozostawanie pod wpływem alkoholu w stężeniu powyżej 0,5 promila albo narkotyków, środków odurzających lub podobnych substancji, chyba że zażyto je zgodnie z zaleceniami uprawnionego lekarza.",
+          "zrodlo": "§ 11 ust. 1 lit. j"
+        },
+        {
+          "tekst": "Nie są objęte wyścigi konne, wyścigi i rajdy pojazdów mechanicznych (także treningi do nich) oraz sport zawodowy i imprezy sportowe z zamiarem zdobycia nagrody pieniężnej.",
+          "zrodlo": "§ 11 ust. 1 lit. k–m"
+        },
+        {
+          "tekst": "Wśród wyłączeń stoi praca w warunkach podwyższonego ryzyka. Dosłowne brzmienie: „praca w warunkach podwyższonego ryzyka: na morzach i oceanach, pod wodą, pod ziemią oraz praca grożąca upadkiem z wysokości powyżej dwóch metrów, praca w służbach ratowniczych, o ile nie zostało to potwierdzone w Polisie - praca na pokładzie statków powietrznych”.",
+          "zrodlo": "§ 11 ust. 1 lit. n"
+        },
+        {
+          "tekst": "Bez potwierdzenia w pozycji 9 polisy umowa nie obejmuje roszczeń spowodowanych dwunastoma aktywnościami: speleologią (z nurkowaniem jaskiniowym), wspinaczką wysokogórską poza szlakami turystycznymi, kolarstwem grawitacyjnym, kajakarstwem górskim i raftingiem, nurkowaniem z akwalungiem poniżej 30 m lub nurkowaniem swobodnym poniżej 10 m, żeglarstwem morskim i oceanicznym w roli załogi, jazdą konną, skokami przez przeszkody, narciarstwem i snowboardingiem z wykorzystaniem helikoptera, zjazdami poza trasami (z wyjątkiem zjazdów pod opieką wykwalifikowanego instruktora zatrudnionego w miejscowym ośrodku narciarskim), jazdą skuterem lub motocyklem powyżej 125 cm³ (z wyjątkami z OWU) oraz podróżą powietrzną (z wyjątkami z OWU).",
+          "zrodlo": "§ 12"
+        },
+        {
+          "tekst": "Ubezpieczyciel nie wypłaci świadczenia, jeśli jego wypłata oznaczałaby naruszenie sankcji, zakazu lub ograniczenia wynikającego z uchwał ONZ albo ustaw i rozporządzeń obowiązujących w Unii Europejskiej, Wielkiej Brytanii lub Stanach Zjednoczonych.",
+          "zrodlo": "§ 11 ust. 2"
+        }
+      ]
+    },
+    {
+      "klucz": "okres-wyczekiwania",
+      "naglowek": "Od kiedy wypłaca? Okres wyczekiwania",
+      "punkty": [
+        {
+          "tekst": "Prawo do świadczenia za całkowitą okresową niezdolność ubezpieczony nabywa po upływie okresu wyczekiwania. Okres wyczekiwania to liczba dni wskazana w literze B pozycji 5 polisy, za które świadczenie się nie należy.",
+          "zrodlo": "§ 7 ust. 4; § 14 ust. 11"
+        },
+        {
+          "tekst": "Okresu wyczekiwania nie stosuje się, gdy ubezpieczony przez całą jego długość był hospitalizowany z powodu choroby lub uszkodzenia ciała, które są przyczyną niezdolności.",
+          "zrodlo": "§ 7 ust. 4"
+        },
+        {
+          "tekst": "Ochrona zaczyna się o godzinie 00:01 w dniu rozpoczęcia okresu ubezpieczenia. Jeśli pierwsza rata była wymagalna przed tym dniem i nie została opłacona, ochrona nie zaczyna się, a umowa kończy się po 14 dniach.",
+          "zrodlo": "§ 15 ust. 1 i 2"
+        },
+        {
+          "tekst": "Roszczenie trzeba zgłosić tak wcześnie, jak to możliwe, a ubezpieczony powinien jak najszybciej oddać się pod opiekę wykwalifikowanego lekarza. W ciągu 7 dni od zgłoszenia ubezpieczyciel informuje o sposobie likwidacji szkody i wymaganych dokumentach.",
+          "zrodlo": "§ 13 ust. 4 i 5"
+        },
+        {
+          "tekst": "Dokumenty można dostarczyć w języku polskim lub angielskim.",
+          "zrodlo": "§ 13 ust. 6"
+        }
+      ]
+    },
+    {
+      "klucz": "limity",
+      "naglowek": "Ile i jak długo wypłaca?",
+      "punkty": [
+        {
+          "tekst": "Wysokość miesięcznego świadczenia określa litera B pozycji 5 polisy. Suma świadczeń z całkowitej okresowej niezdolności to iloczyn świadczenia miesięcznego i liczby miesięcy okresu odszkodowawczego.",
+          "zrodlo": "§ 7 ust. 1; § 2 ust. 4"
+        },
+        {
+          "tekst": "Okres odszkodowawczy to liczba miesięcy wskazana w literze B pozycji 5 polisy. Wyznacza najdłuższy okres, za który wypłaca się świadczenie.",
+          "zrodlo": "§ 14 ust. 9"
+        },
+        {
+          "tekst": "Gdy niezdolność spowodowała lub współspowodowała choroba zwyrodnieniowa kręgosłupa lub stawów, zapalenie stawów albo inny proces zwyrodnieniowy, świadczenie jest ograniczone do 30% kwoty z litery B pozycji 5 polisy i przysługuje najdłużej przez 12 miesięcy.",
+          "zrodlo": "§ 7 ust. 2"
+        },
+        {
+          "tekst": "Prawa do świadczeń z okresowej niezdolności ustają najwcześniej z: ustaniem niezdolności, podjęciem pracy w zawodzie z pozycji 3 polisy, końcem okresu odszkodowawczego albo śmiercią ubezpieczonego.",
+          "zrodlo": "§ 7 ust. 5"
+        },
+        {
+          "tekst": "Uprawnienia do świadczeń wygasają ostatecznie po upływie okresu odszkodowawczego i dodatkowych 24 miesięcy liczonych od końca okresu ubezpieczenia.",
+          "zrodlo": "§ 7 ust. 7"
+        },
+        {
+          "tekst": "Za dany okres niezdolności przysługuje jedno świadczenie. Gdy świadczenia należą się z dwóch lub więcej umów z tym samym ubezpieczycielem, wskazujących ten sam zawód jako źródło przychodów, ich łączna wysokość nie może przekroczyć procentu przychodu miesięcznego z pozycji 5 polisy.",
+          "zrodlo": "§ 7 ust. 8"
+        },
+        {
+          "tekst": "Za okres krótszy niż pełny miesiąc świadczenie liczy się według stawki dziennej równej 1/30 świadczenia miesięcznego.",
+          "zrodlo": "§ 7 ust. 9"
+        }
+      ]
+    }
+  ],
+  "kartaProduktu": "karta-produktu-leadenhall-medicare",
+  "powiazane": [
+    "leadenhall-medicare-warunki-szczegolne-hiv-wzw"
+  ],
+  "sprawdzono": "2026-12-11",
+  "uwagi": "(1) „Personel medyczny” nie jest zdefiniowany w OWU LW047; zawód wynika z pozycji 3 polisy. (2) § 11 ust. 1 lit. n: brzmienie niejednoznaczne (zastrzeżenie „o ile nie zostało to potwierdzone w Polisie” — do całej listy czy tylko do statków powietrznych); strona cytuje dosłownie. (3) Procent świadczenia, dni okresu wyczekiwania i miesiące okresu odszkodowawczego stoją w pozycji 5 polisy. (4) Różnica względem MEDICA: przerwa do 26 tygodni daje jeden okres wyczekiwania i jeden okres odszkodowawczy (§ 7 ust. 6). (5) Śmierć: tylko § 4 ust. 2; ust. 3 nie był sprawdzany w tekście MEDICARE. (6) Brak HIV/WZW wśród wyłączeń wynika z pełnego przeczytania § 9 i § 11."
+}

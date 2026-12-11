@@ -1,0 +1,146 @@
+{
+  "slug": "leadenhall-medica-warunki-szczegolne-hiv-wzw",
+  "dokumentId": "7134d025-4f2a-4f83-83ed-05e62e9774d6",
+  "symbol": "LW048/NS_MEDICA/PL/2",
+  "coverholder": "leadenhall",
+  "tytul": "Leadenhall MEDICA HIV/WZW (LW048): co wypłaca po zakażeniu?",
+  "h1": "Leadenhall MEDICA, warunki szczególne HIV/WZW (LW048): co wypłacają?",
+  "opis": "Omówienie warunków szczególnych LW048 do Leadenhall MEDICA: świadczenia po zakażeniu HIV i WZW w pracy, warunki, terminy badań i wyłączenia.",
+  "odpowiedz": "Warunki szczególne Leadenhall MEDICA (LW048) dla lekarzy i dentystów dodają świadczenie za zakażenie HIV lub WZW po niezamierzonym kontakcie z krwią w pracy: wypłatę jednorazową i zwrot kosztów leczenia.",
+  "sekcje": [
+    {
+      "klucz": "dla-kogo",
+      "naglowek": "Dla kogo i do czego służą te warunki?",
+      "punkty": [
+        {
+          "tekst": "Warunki dotyczą ubezpieczenia lekarzy i dentystów na wypadek zakażenia wirusem HIV oraz wirusem zapalenia wątroby (WZW).",
+          "zrodlo": "tytuł OWU; § 2 ust. 1"
+        },
+        {
+          "tekst": "Ochrona obejmuje świadczenia z tytułu zakażenia wirusem HIV i zakażenia wirusem WZW w wyniku niezamierzonego kontaktu z płynami ustrojowymi.",
+          "zrodlo": "§ 2 ust. 1"
+        },
+        {
+          "tekst": "Niezamierzony kontakt z płynami ustrojowymi to niezamierzony przez ubezpieczonego kontakt z krwią lub płynami ustrojowymi innymi niż jego własne: przez przerwanie ciągłości powłok ciała (na przykład zakłucie, przecięcie lub ugryzienie), przeniknięcie przez błonę śluzową albo bezpośredni kontakt z krwią.",
+          "zrodlo": "§ 8 ust. 4"
+        }
+      ]
+    },
+    {
+      "klucz": "co-wyplaca",
+      "naglowek": "Co wypłacają?",
+      "punkty": [
+        {
+          "tekst": "Wysokość świadczeń wskazuje pozycja 7 polisy. Kwoty jednorazowych świadczeń nie stoją w samych warunkach.",
+          "zrodlo": "§ 2 ust. 2"
+        },
+        {
+          "tekst": "HIV: po 6 miesiącach od kontaktu, jeśli badania wykażą zakażenie mimo leczenia antyretrowirusowego, wypłaca się jednorazowe świadczenie z pozycji 7 polisy.",
+          "zrodlo": "§ 3 ust. 3"
+        },
+        {
+          "tekst": "HIV: zwrot kosztów terapii antyretrowirusowej do 5 000 zł w całym okresie ubezpieczenia.",
+          "zrodlo": "§ 3 ust. 2"
+        },
+        {
+          "tekst": "HIV: zwrot kosztów konsultacji i badań w kierunku HIV do 2 000 zł.",
+          "zrodlo": "§ 3 ust. 4"
+        },
+        {
+          "tekst": "WZW typu B lub C: po 12-miesięcznym okresie wyczekiwania, jeśli badania potwierdzą, że zakażenie się utrzymuje, wypłaca się jednorazowe świadczenie z pozycji 7 polisy. Przysługuje tylko raz w okresie ubezpieczenia.",
+          "zrodlo": "§ 4 ust. 3 i 4"
+        },
+        {
+          "tekst": "WZW: zwrot kosztów konsultacji i badań do 2 000 zł.",
+          "zrodlo": "§ 4 ust. 5"
+        },
+        {
+          "tekst": "Świadczenia za HIV nie ograniczają prawa do świadczeń za WZW i odwrotnie.",
+          "zrodlo": "§ 2 ust. 3"
+        }
+      ]
+    },
+    {
+      "klucz": "warunki",
+      "naglowek": "Jakie warunki trzeba spełnić?",
+      "punkty": [
+        {
+          "tekst": "Kontakt musi nastąpić w okresie ubezpieczenia, podczas wykonywania czynności służbowych w miejscu pracy albo w związku z ratowaniem ludzkiego życia.",
+          "zrodlo": "§ 2 ust. 4 lit. a"
+        },
+        {
+          "tekst": "Testy wykonane niezwłocznie po kontakcie muszą wykazać, że bezpośrednio przed nim ubezpieczony był wolny od zakażenia danym wirusem.",
+          "zrodlo": "§ 2 ust. 4 lit. b"
+        },
+        {
+          "tekst": "Po kontakcie ubezpieczony musi niezwłocznie powiadomić ubezpieczyciela i albo zastosować się do procedury poekspozycyjnej obowiązującej w miejscu pracy, albo zgłosić się do ośrodka referencyjnego leczenia antyretrowirusowego, albo do najbliższego szpitala zakaźnego.",
+          "zrodlo": "§ 7 ust. 3"
+        },
+        {
+          "tekst": "Warunkiem świadczeń jest niezwłoczne rozpoczęcie procedury poekspozycyjnej i jej przestrzeganie. Procedura poekspozycyjna to zbiór zasad postępowania na wypadek bezpośredniego zagrożenia zakażeniem objętym umową oraz prowadzenia związanej z nim dokumentacji.",
+          "zrodlo": "§ 7 ust. 4; § 8 ust. 3"
+        },
+        {
+          "tekst": "Jednorazowe świadczenia wypłaca się po analizie dokumentacji medycznej i ustaleniu związku przyczynowego między kontaktem a zakażeniem.",
+          "zrodlo": "§ 7 ust. 1"
+        },
+        {
+          "tekst": "Zwrot kosztów następuje na podstawie oryginałów imiennych dowodów zapłaty. Dokumenty można dostarczyć w języku polskim lub angielskim.",
+          "zrodlo": "§ 7 ust. 9 i 6"
+        }
+      ]
+    },
+    {
+      "klucz": "okres-wyczekiwania",
+      "naglowek": "Od kiedy wypłaca? Terminy badań i okres wyczekiwania",
+      "punkty": [
+        {
+          "tekst": "HIV: świadczenie jednorazowe zależy od wyniku badań po 6 miesiącach od kontaktu.",
+          "zrodlo": "§ 3 ust. 3"
+        },
+        {
+          "tekst": "WZW: jeśli którekolwiek badanie po 3 lub 6 miesiącach od kontaktu wykaże zakażenie, od daty dodatniego testu biegnie 12-miesięczny okres wyczekiwania. Po nim, jeśli badania potwierdzą, że zakażenie się utrzymuje, wypłaca się świadczenie jednorazowe.",
+          "zrodlo": "§ 4 ust. 2 i 3"
+        }
+      ]
+    },
+    {
+      "klucz": "wylaczenia",
+      "naglowek": "Czego nie obejmują?",
+      "punkty": [
+        {
+          "tekst": "Umowa nie pokrywa roszczeń spowodowanych przez lub z udziałem: przyjmowania leków stosowanych w leczeniu uzależnień, samobójstwa, jego usiłowania, celowego samookaleczenia lub stanu niepoczytalności, pozostawania pod wpływem alkoholu lub narkotyków (chyba że zażyto je zgodnie z zaleceniami uprawnionego lekarza niebędącego ubezpieczonym) oraz dożylnego lub podskórnego przyjmowania leków innych niż przepisane w terapii zaleconej przez dyplomowanego lekarza.",
+          "zrodlo": "§ 6 ust. 1"
+        },
+        {
+          "tekst": "Wydatki nie podlegają zwrotowi, jeśli pracodawca jest obowiązany pokryć je na podstawie umowy lub przepisów, albo jeśli ubezpieczony z jakiejkolwiek przyczyny nie skorzystał z przysługujących mu świadczeń nieodpłatnych, w szczególności finansowanych przez NFZ.",
+          "zrodlo": "§ 6 ust. 2"
+        },
+        {
+          "tekst": "Nie podlegają też zwrotowi wydatki na złożenie wniosku o świadczenie, ponad sumę ubezpieczenia, na transport do lub ze szpitala, za odwołaną wizytę oraz na środki lecznicze lub procedury medyczne niezgodne z oficjalnymi standardami, eksperymentalne lub nieudowodnione naukowo.",
+          "zrodlo": "§ 6 ust. 3"
+        },
+        {
+          "tekst": "Ubezpieczyciel nie wypłaci świadczenia, jeśli jego wypłata oznaczałaby naruszenie sankcji, zakazu lub ograniczenia wynikającego z przepisów międzynarodowych lub unijnych.",
+          "zrodlo": "§ 6 ust. 4"
+        }
+      ]
+    },
+    {
+      "klucz": "owu-glowne",
+      "naglowek": "Jak mają się do OWU Leadenhall MEDICA?",
+      "punkty": [
+        {
+          "tekst": "W OWU Leadenhall MEDICA (LW046) zakażenie HIV ani WZW nie jest wymienione wśród wyłączeń z § 9 i § 11. Niezdolność do pracy, do której doprowadzi, ocenia się na zasadach ogólnych. Warunki szczególne dodają osobne świadczenie za samo zakażenie.",
+          "zrodlo": "§ 9 i § 11 OWU LW046"
+        }
+      ]
+    }
+  ],
+  "kartaProduktu": null,
+  "powiazane": [
+    "leadenhall-medica"
+  ],
+  "sprawdzono": "2026-12-11",
+  "uwagi": "(1) Wysokości jednorazowych świadczeń nie ma w OWU — stoją w pozycji 7 polisy; strona ich nie podaje. (2) Limity 5 000 zł i 2 000 zł pochodzą z tekstu OWU (§ 3 ust. 2 i 4, § 4 ust. 5). (3) Streszczenie § 6 ust. 4 (sankcje) skrócone do „przepisów międzynarodowych lub unijnych”; pełne brzmienie wymienia uchwały ONZ oraz przepisy UE, Wielkiej Brytanii i USA. (4) OWU nie rozstrzyga wprost, do jakich wariantów dokupuje się te warunki; strona tego nie twierdzi. (5) Punkt „Jak mają się do OWU” wynika z przeczytania całych § 9 i § 11 OWU głównego, nie z jednego zdania."
+}
