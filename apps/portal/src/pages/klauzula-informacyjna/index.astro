@@ -16,6 +16,10 @@
  * ubezpieczyciela (OWU LW044 § 1 ust. 3, OWU CEU § 1). Ubezpieczycielem jest
  * Lloyd’s Insurance Company S.A. (karty produktu, polisa). Poprawka
  * zaakceptowana przez prawnika (potwierdzenie właściciela, 21.10.2026).
+ *
+ * 14.12.2026: cel „Źródło wizyty” i okres przechowywania (3 lata). Brzmienie
+ * zaakceptowane przez prawnika (potwierdzenie właściciela, 14.12.2026), razem
+ * z pozycjami w polityce prywatności. Zmiana wymaga ponownej akceptacji.
  */
 import Tekst from '../../layouts/Tekst.astro';
 import { FIRMA, COVERHOLDERZY } from '../../lib/firma';
@@ -31,7 +35,7 @@ const opis = 'Obowiązek informacyjny z art. 13 RODO dla osób składających wn
   naglowek="Klauzula informacyjna RODO"
   opis={opis}
   sciezka={sciezka}
-  zaktualizowano="2026-10-21"
+  zaktualizowano="2026-12-14"
   wOkruszkach="Klauzula informacyjna">
 
   <p data-odpowiedz>
@@ -105,6 +109,16 @@ const opis = 'Obowiązek informacyjny z art. 13 RODO dla osób składających wn
       adresu IP, wyłącznie po to, by ograniczyć liczbę zapisów z jednego łącza. Niczego
       nie zapisujemy na Twoim urządzeniu.
     </dd>
+    <dt>Źródło wizyty</dt>
+    <dd>
+      Art. 6 ust. 1 lit. f RODO — nasz prawnie uzasadniony interes w ocenie, które
+      reklamy i treści prowadzą do wniosków. Razem z wnioskiem zapisujemy, skąd
+      przyszła wizyta: oznaczenia kampanii z adresu strony (np. z reklamy albo
+      newslettera), samą nazwę domeny strony albo aplikacji, z której przyszła — nigdy
+      pełny adres ani treść zapytania — i adres pierwszej otwartej podstrony serwisu.
+      Identyfikator kliknięcia w reklamę Google zapisujemy tylko przy Twojej zgodzie
+      na cookies marketingowe. Niczego w tym celu nie zapisujemy na Twoim urządzeniu.
+    </dd>
   </dl>
 
   <h2>Jakie dane zbiera wniosek</h2>
@@ -150,6 +164,7 @@ const opis = 'Obowiązek informacyjny z art. 13 RODO dla osób składających wn
       aktywności; po wysłaniu wniosku usuwamy je ze szkicu od razu. Sam numer kroku, bez
       danych osobowych, zostaje w zbiorczej statystyce.
     </li>
+    <li>Źródło wizyty zapisane przy wniosku — najdłużej 3 lata od złożenia wniosku.</li>
   </ul>
 
   <h2>Twoje prawa</h2>

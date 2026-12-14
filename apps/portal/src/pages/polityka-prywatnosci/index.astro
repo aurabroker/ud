@@ -12,7 +12,7 @@ const opis = 'Jakie dane zbieramy we wniosku ubezpieczeniowym, na jakiej podstaw
   naglowek="Polityka prywatności"
   opis={opis}
   sciezka={sciezka}
-  zaktualizowano="2026-10-21">
+  zaktualizowano="2026-12-14">
   {/* 01.10.2026: szkic wniosku — dwa nowe cele (pkt 3), skrót IP (pkt 2) i okres
       przechowywania (pkt 5). Zaakceptowane przez prawnika (potwierdzenie
       właściciela, 01.10.2026) razem z klauzulą informacyjną i treścią zgody
@@ -23,7 +23,12 @@ const opis = 'Jakie dane zbieramy we wniosku ubezpieczeniowym, na jakiej podstaw
       wypadli z listy: agent nie ma z nimi umowy, a jeśli dane przekazuje im
       ubezpieczyciel, informuje o tym we własnej klauzuli — do potwierdzenia
       przez prawnika. Poprawka nazw zaakceptowana przez prawnika (potwierdzenie
-      właściciela, 21.10.2026). */}
+      właściciela, 21.10.2026).
+      14.12.2026: źródło wizyty — pozycja w pkt 2, cel w pkt 3 (art. 6 ust. 1
+      lit. f) i 3 lata w pkt 5. Brzmienie zaakceptowane przez prawnika
+      (potwierdzenie właściciela, 14.12.2026), razem z pozycją w klauzuli
+      informacyjnej; zbieranie opisuje CLAUDE.md, „Źródło leada”, a usuwanie
+      po 3 latach — ud_zrodlo_retencja(). Zmiana wymaga ponownej akceptacji. */}
 
   <p>
     Ta strona opisuje, co dzieje się z danymi, które zostawiasz w serwisie. Krótszą
@@ -50,6 +55,7 @@ const opis = 'Jakie dane zbieramy we wniosku ubezpieczeniowym, na jakiej podstaw
     <li><strong>Dane zawodowe:</strong> forma zatrudnienia, zawód, forma opodatkowania, wysokość dochodu.</li>
     <li><strong>Dane o stanie zdrowia</strong> podane dobrowolnie w ankiecie medycznej we wniosku.</li>
     <li><strong>Dane techniczne:</strong> adres IP, pliki cookies, informacje o przeglądarce. Przy zakładaniu szkicu wniosku przechowujemy przez dobę wyłącznie skrót adresu IP, żeby ograniczyć nadużycia.</li>
+    <li><strong>Źródło wizyty:</strong> jeśli wizyta zaczyna się na innej stronie, w aplikacji albo od oznaczonego linku (np. z reklamy, newslettera albo odpowiedzi asystenta AI), przy złożonym wniosku i przy kliknięciu w odnośnik „Kup online u Leadenhall” zapisujemy, skąd przyszła: oznaczenia kampanii z adresu strony, samą nazwę domeny strony albo aplikacji, z której przyszła (np. „perplexity.ai” — nigdy pełny adres ani treść zapytania), oraz adres pierwszej otwartej podstrony naszego serwisu. Te informacje przenosimy między podstronami w adresie strony; niczego w tym celu nie zapisujemy na Twoim urządzeniu. Identyfikator kliknięcia w reklamę Google zapisujemy przy wniosku tylko przy Twojej zgodzie na cookies marketingowe. Zapis kliknięcia w „Kup online u Leadenhall” nie zawiera imienia, adresu IP ani danych przeglądarki.</li>
   </ul>
 
   <h2>3. Cel i podstawa przetwarzania</h2>
@@ -59,6 +65,7 @@ const opis = 'Jakie dane zbieramy we wniosku ubezpieczeniowym, na jakiej podstaw
     <li>Marketing własny — art. 6 ust. 1 lit. f RODO (prawnie uzasadniony interes) albo zgoda.</li>
     <li>Kontakt w sprawie niedokończonego wniosku (jedna wiadomość e-mail i telefon) — art. 6 ust. 1 lit. a RODO: zgoda udzielana odrębnym, domyślnie niezaznaczonym polem w pierwszym kroku wniosku; można ją wycofać w każdej chwili.</li>
     <li>Statystyka kroków wniosku, bez danych osobowych (numer kroku i data) — art. 6 ust. 1 lit. f RODO.</li>
+    <li>Ocena skuteczności reklam i treści — z jakich źródeł i przez które podstrony serwisu trafiają do nas wnioski i kliknięcia w zakup online — art. 6 ust. 1 lit. f RODO (prawnie uzasadniony interes). Możesz wnieść sprzeciw wobec takiego przetwarzania.</li>
     <li>Obowiązki prawne ciążące na agencie ubezpieczeniowym — art. 6 ust. 1 lit. c RODO.</li>
     <li>Dane dotyczące zdrowia — art. 9 ust. 2 lit. a RODO (wyraźna zgoda udzielona przed złożeniem wniosku).</li>
   </ul>
@@ -83,6 +90,12 @@ const opis = 'Jakie dane zbieramy we wniosku ubezpieczeniowym, na jakiej podstaw
     zgodą) — do jej cofnięcia, najdłużej 30 dni od ostatniej aktywności; po wysłaniu
     wniosku usuwamy je ze szkicu od razu. Sam numer kroku, bez danych osobowych,
     zostaje w zbiorczej statystyce.
+  </p>
+  <p>
+    Źródło wizyty zapisane przy wniosku przechowujemy najdłużej 3 lata od złożenia
+    wniosku, a zapis kliknięcia w „Kup online u Leadenhall” — 3 lata od kliknięcia;
+    potem je usuwamy. Pozostałe dane z wniosku przechowujemy zgodnie z zasadami
+    opisanymi wyżej.
   </p>
 
   <h2>6. Twoje prawa</h2>

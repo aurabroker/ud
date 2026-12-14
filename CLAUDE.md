@@ -1274,8 +1274,8 @@ z ChatGPT (`utm_source=chatgpt.com` — ChatGPT sam dokleja ten parametr do
 podawanych linków), więc w Statystykach to „Inne: chatgpt.com". Na żywej
 stronie: parametry jadą w adresie przez kalkulator do wniosku, magazyny
 przeglądarki puste. Zdanie do polityki prywatności z 20.11.2026 weszło do
-wspólnej propozycji z etapem 1b („Prawnik — odpowiedzi z 11.12.2026" niżej) —
-nie publikuj go bez akceptacji brzmienia.
+wspólnej propozycji z etapem 1b, opublikowanej 14.12.2026 po akceptacji
+prawnika („Prawnik — odpowiedzi z 11.12.2026" niżej).
 
 | Element | Co robi |
 |---|---|
@@ -1444,10 +1444,10 @@ ostatniego kroku bez okienka awarii, magazyny puste (wniosku nie wysyłano).
 Panel: `/health` na `app.utratadochodu.pl` → `v.0.81`. **Nie sprawdzone:**
 prawdziwy wniosek z `form_data.zrodlo.strona_wejscia` (pierwszy przyjdzie od
 klienta) i jakie hosty podają naprawdę Gemini, Copilot i aplikacja Google na
-Androidzie. **Zdania do polityki prywatności i klauzuli nie są
-opublikowane.** 11.12.2026 prawnik odpowiedział na pytania („Prawnik —
-odpowiedzi z 11.12.2026" niżej), ale samego brzmienia jeszcze nie widział —
-poszło do niego tego dnia; na stronę idzie dopiero po jego akceptacji.
+Androidzie. **Zdania do polityki prywatności i klauzuli są na stronie od
+14.12.2026** — prawnik odpowiedział na pytania 11.12.2026, a brzmienie
+zaakceptował 14.12.2026 (potwierdzenie właściciela); szczegóły w „Prawnik —
+odpowiedzi z 11.12.2026" niżej.
 
 | Gdzie | Nazwa | Wartość |
 |---|---|---|
@@ -1627,9 +1627,14 @@ Pytania z raportu z 10.12.2026, odpowiedzi przekazał właściciel. Nie
 8. „Do której treści" — prawnik poprosił o same zdania. Propozycja
    z 11.12.2026: polityka prywatności (pkt 2 — nowa pozycja „Źródło wizyty",
    pkt 3 — cel z art. 6 ust. 1 lit. f, pkt 5 — 3 lata) i klauzula
-   informacyjna (cel „Źródło wizyty" i okres przechowywania); brzmienie
-   w raporcie z 11.12.2026. **Do akceptacji brzmienia nie publikuj** ani jej,
-   ani propozycji z 20.11.2026 (weszła do tej).
+   informacyjna (cel „Źródło wizyty" i okres przechowywania). **Brzmienie
+   zaakceptowane 14.12.2026** (potwierdzenie właściciela; propozycja
+   z 20.11.2026 weszła do niego) i opublikowane tego dnia — zdania stoją
+   dosłownie w `apps/portal/test/prywatnosc-zrodlo.spec.js`, który czyta je
+   z plików `.md` builda i pilnuje też, że „3 lata" ma pokrycie w migracji
+   retencji. **Zmiana tych zdań = ponowna akceptacja prawnika, dopiero potem
+   poprawka testu.** Jedyna różnica wobec tekstu wysłanego prawnikowi:
+   cudzysłowy zamykające typograficzne („…”), jak w reszcie obu stron.
 
 **Retencja — `ud_zrodlo_retencja()`** (migracja `…_zrodlo_retencja.sql`).
 pg_cron `zrodlo-retencja` codziennie o 02:40 UTC, zakładany **włączony**
