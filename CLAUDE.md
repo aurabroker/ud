@@ -3787,7 +3787,7 @@ które zgodę ma — nie z kartoteki klientów.
 
 ---
 
-## Język klienta: „prywatne L4” i odpowiedź pod H1 (od 11.12.2026, czeka na „wypychaj”)
+## Język klienta: „prywatne L4” i odpowiedź pod H1 (na produkcji od 15.12.2026)
 
 Zadanie właściciela: `PROMPT_ClaudeCode_jezyk_klienta_UD.md`. Dane z analityki
 z 8.12.2026: wejścia z ChatGPT rosną, lądują na OWU (ok. 35%), stronie głównej,
@@ -3795,6 +3795,13 @@ wniosku i stronach zawodów, a na blogu — zero. Klienci szukają „prywatne L
 (Semrush, baza `pl`: 2 400 wyszukiwań miesięcznie wobec 1 600 dla
 „ubezpieczenie od utraty dochodu”). Indeks OpenAI bierze fragment zakotwiczony
 w H1, więc o cytowaniu decyduje ok. 200 znaków pod H1.
+
+**Stan na 15.12.2026: WDROŻONE** po „puszczamy wszytko” właściciela: strona
+`/prywatne-l4/`, zdania-odpowiedzi pod H1 (także na stronach `/uk/`), odnośniki
+ze strony głównej i kalkulatora oraz osiem omówień OWU — te ostatnie
+właściciel zaznaczył wprost w pytaniu o zakres. Przed wypchnięciem: pełny
+zestaw Playwright 839/839, brama 14/0/1, część D przez bazę (60 ×
+`net.http_post`).
 
 - **Pod H1 stoi odpowiedź, nie instrukcja.** Akapit `data-odpowiedz` zaraz po
   `</h1>` (ten sam selektor co `speakable` w `seo.ts`) na `/`, `/kalkulator/`,
@@ -3817,9 +3824,9 @@ w H1, więc o cytowaniu decyduje ok. 200 znaków pod H1.
   dostaje `zmieniono`, a zmianę trzeba powtórzyć w `aura_articles`.
 - **Przekład ukraiński** zdań-odpowiedzi: «приватний лікарняний (prywatne L4)»
   przy pierwszym użyciu; nowe zdania czekają na sprawdzenie przez człowieka.
-- **Omówienia OWU `/dokumenty/<slug>/`** leżą na osobnej gałęzi
-  `jezyk-klienta/omowienia-owu` i NIE wchodzą na produkcję bez akceptacji
-  właściciela (a w razie wątpliwości prawnika). Treść w
+- **Omówienia OWU `/dokumenty/<slug>/`** — na produkcji od 15.12.2026
+  (akceptacja właściciela; prawnik ich nie czytał). Zmiana treści omówienia =
+  ponowne sprawdzenie z tekstem OWU i zgoda właściciela. Treść w
   `src/dane/omowienia/<slug>.json`, każdy punkt z paragrafem, sprawdzona przez
   autora i osobnego weryfikatora w tekście OWU. PDF-y zostają pod tym samym
   adresem, bez przekierowania i bez canonical na omówienie.
