@@ -3,6 +3,32 @@
   "zrodlo": "aura_articles (status=published, platforms zawiera UtrataDochodu.pl); zdjęcia z preview_image_800/1600",
   "artykuly": [
     {
+      "slug": "narty-snowboard-ubezpieczenie-od-utraty-dochodu",
+      "tytul": "Czy prywatne L4 zapłaci po wypadku na nartach lub snowboardzie?",
+      "zajawka": "Tak, jeśli wypadek zdarzył się na wyznaczonej trasie: prywatne L4, czyli polisa od utraty dochodu, płaci wtedy co miesiąc po okresie wyczekiwania. Po zjeździe poza trasą płaci tylko, gdy obejmuje to polisa.",
+      "tagi": [
+        "OWU",
+        "narty i snowboard"
+      ],
+      "opublikowano": "2026-12-15T21:31:00Z",
+      "utworzono": "2026-12-15T21:31:00Z",
+      "obraz": "https://kukvgsjrmrqtzhkszzum.supabase.co/storage/v1/object/public/article-images/normalized/narty-snowboard-ubezpieczenie-od-utraty-dochodu-cover-800.webp",
+      "obrazDuzy": "https://kukvgsjrmrqtzhkszzum.supabase.co/storage/v1/object/public/article-images/normalized/narty-snowboard-ubezpieczenie-od-utraty-dochodu-cover-1600.webp"
+    },
+    {
+      "slug": "okres-wyczekiwania-ubezpieczenie-od-utraty-dochodu",
+      "tytul": "Od którego dnia płaci prywatne L4? Okres wyczekiwania w polisie od utraty dochodu",
+      "zajawka": "Prywatne L4, czyli polisa od utraty dochodu, płaci po okresie wyczekiwania: w naszych ofertach najczęściej po 14 dniach przy wypadku i 21 przy chorobie. Za te pierwsze dni świadczenia nie ma.",
+      "tagi": [
+        "OWU",
+        "okres wyczekiwania"
+      ],
+      "opublikowano": "2026-12-15T21:30:00Z",
+      "utworzono": "2026-12-15T21:30:00Z",
+      "obraz": "https://kukvgsjrmrqtzhkszzum.supabase.co/storage/v1/object/public/article-images/normalized/okres-wyczekiwania-ubezpieczenie-od-utraty-dochodu-cover-800.webp",
+      "obrazDuzy": "https://kukvgsjrmrqtzhkszzum.supabase.co/storage/v1/object/public/article-images/normalized/okres-wyczekiwania-ubezpieczenie-od-utraty-dochodu-cover-1600.webp"
+    },
+    {
       "slug": "ciaza-wylaczenie-ubezpieczenie-utraty-dochodu",
       "tytul": "Ciąża a ubezpieczenie od utraty dochodu. Dlaczego polisa nie zapłaci za L4 w ciąży i co chroni Twój dochód zamiast niej",
       "zajawka": "Ciąża i poród są wyłączone we wszystkich OWU polis od utraty dochodu, które oferujemy. Sprawdź, ile płaci ZUS na B2B w 2026 r. i jak przygotować się przed ciążą.",
