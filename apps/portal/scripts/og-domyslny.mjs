@@ -19,6 +19,9 @@
  *
  * Wynik: JPEG 1200 × 630, poniżej 200 kB (Facebook i LinkedIn odrzucają
  * albo długo pobierają ciężkie obrazki podglądu).
+ *
+ * Po nowej karcie uruchom też `node scripts/ikony.mjs` — robi z niej
+ * public/og-image.png, stary adres karty, o który dalej pyta Facebook.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';

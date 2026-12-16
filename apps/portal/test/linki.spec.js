@@ -340,6 +340,8 @@ test('każdy adres starego serwisu ma dokąd prowadzić', () => {
     '/o-nas.html', '/opinia.html', '/pracuj-z-nami.html', '/regulamin.html',
     '/polityka-prywatnosci.html', '/polityka-cookies.html',
     '/sitemap.xml', '/sitemap_professions.xml',
+    // Bez rozszerzenia — stary serwis podawał je też tak (Facebook: 404 na /formularz, 12.2026).
+    '/formularz', '/thankyou', '/opinia',
   ];
 
   const plik = readFileSync(join(DIST, '_redirects'), 'utf8');

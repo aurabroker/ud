@@ -89,6 +89,53 @@ test('domyślna karta: JPEG 1200 × 630, poniżej 200 kB, z opisanymi wymiarami'
   expect(meta(html, 'og:image:alt')[0]).toContain('UtrataDochodu.pl');
 });
 
+test('stary adres karty /og-image.png podaje tę samą kartę co og-domyslny.jpg', async () => {
+  // og:image strony głównej STAREGO serwisu. Facebook trzyma jej kartę
+  // w pamięci i do 16.12.2026 codziennie pobierał ten adres, dostawał 404
+  // i zamiast zdjęcia pokazywał ikonę zastępczą. Odtwarza scripts/ikony.mjs.
+  const plik = 'public/og-image.png';
+  expect(existsSync(plik), 'brak public/og-image.png — odtwórz: node scripts/ikony.mjs').toBe(true);
+  const png = await sharp(plik).raw().toBuffer({ resolveWithObject: true });
+  const jpg = await sharp('public/og-domyslny.jpg').raw().toBuffer({ resolveWithObject: true });
+  expect((await sharp(plik).metadata()).format).toBe('png');
+  expect([png.info.width, png.info.height]).toEqual([1200, 630]);
+  expect(png.info.channels, 'kanał alfa w karcie').toBe(3);
+  expect(png.data.equals(jpg.data), 'og-image.png rozjechał się z og-domyslny.jpg — uruchom node scripts/ikony.mjs').toBe(true);
+  expect(existsSync(join(DIST, 'og-image.png')), 'og-image.png nie trafił do dist').toBe(true);
+});
+
+test('ikony rastrowe: ICO 16/32/48, PNG 32, ikona iOS 180 bez przezroczystości — i każda strona je ogłasza', async () => {
+  // Facebook i Messenger pytają o /favicon.ico, /favicon.png i
+  // /apple-touch-icon.png, a SVG nie czytają. Do 16.12.2026 portal miał
+  // tylko favicon.svg i każde z tych pytań kończyło się 404.
+  const ico = readFileSync('public/favicon.ico');
+  expect(ico.readUInt16LE(2), 'favicon.ico nie jest plikiem ICO').toBe(1);
+  const boki = Array.from({ length: ico.readUInt16LE(4) }, (_, i) => ico.readUInt8(6 + 16 * i) || 256);
+  expect(boki).toEqual([16, 32, 48]);
+
+  const png = await sharp('public/favicon.png').metadata();
+  expect([png.format, png.width, png.height]).toEqual(['png', 32, 32]);
+
+  const ios = await sharp('public/apple-touch-icon.png').metadata();
+  expect([ios.format, ios.width, ios.height]).toEqual(['png', 180, 180]);
+  expect(ios.hasAlpha, 'iOS zamienia przezroczystość w ikonie na czerń').toBe(false);
+
+  for (const plik of ['favicon.ico', 'favicon.png', 'apple-touch-icon.png', 'favicon.svg']) {
+    expect(existsSync(join(DIST, plik)), `${plik} nie trafił do dist`).toBe(true);
+  }
+  const trasy = JSON.parse(readFileSync('public/_routes.json', 'utf8')).exclude;
+  for (const plik of ['/favicon.ico', '/favicon.png', '/apple-touch-icon.png', '/og-image.png']) {
+    expect(trasy, `${plik} szedłby przez funkcję przy każdym pobraniu`).toContain(plik);
+  }
+
+  const bezIkon = plikiHtml().filter((p) => {
+    const html = readFileSync(p, 'utf8');
+    return !html.includes('<link rel="icon" href="/favicon.ico" sizes="32x32">')
+      || !html.includes('<link rel="apple-touch-icon" href="/apple-touch-icon.png">');
+  });
+  expect(bezIkon.slice(0, 5), `strony bez ikon rastrowych: ${bezIkon.length}`).toEqual([]);
+});
+
 test('wymiary podajemy tylko dla karty domyślnej, nie dla cudzego obrazka', () => {
   const html = readFileSync(join(DIST, 'programista', 'index.html'), 'utf8');
   expect(meta(html, 'og:image')[0]).not.toContain('og-domyslny');

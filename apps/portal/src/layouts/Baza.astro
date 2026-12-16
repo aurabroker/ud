@@ -200,7 +200,13 @@ const ogObraz = new URL(obraz ?? OG_DOMYSLNY.sciezka, SERWIS.url).href;
 
   {jsonld && <script type="application/ld+json" set:html={jsonld} />}
 
+  {/* Rastry (ICO, ikona iOS) odtwarza scripts/ikony.mjs z favicon.svg. Facebook
+      i Messenger SVG nie czytają — do 16.12.2026 ich pytania o /favicon.ico
+      kończyły się 404. SVG stoi po ICO: przeglądarka bierze ostatni format,
+      który zna, a sizes="32x32" nie pozwala Chrome wybrać ICO zamiast SVG. */}
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   {/* Kanał bloga jest po polsku — na stronie ukraińskiej nie ogłaszamy go jako jej wariantu. */}
   {jezyk === 'pl' && <link rel="alternate" type="application/rss+xml" title="Baza wiedzy UtrataDochodu.pl" href="/blog/rss.xml">}
 </head>

@@ -21,6 +21,14 @@
 /polityka-prywatnosci.html    /polityka-prywatnosci/   301
 /polityka-cookies.html        /polityka-cookies/       301
 
+# Te same strony bez „.html" — stary serwis podawał je też pod takim adresem
+# i tak bywały udostępniane; Facebook pobierał /formularz jeszcze w grudniu
+# 2026 i dostawał 404. Pozostałe (/o-nas, /blog, /index…) Pages sam
+# przekierowuje do katalogu nowego portalu.
+/formularz                    /wniosek/                301
+/thankyou                     /podziekowanie/          301
+/opinia                       /opinie/                 301
+
 # Stare mapy strony. Nowa nazywa się inaczej, bo generuje ją @astrojs/sitemap.
 /sitemap.xml                  /sitemap-index.xml       301
 /sitemap_professions.xml      /sitemap-index.xml       301

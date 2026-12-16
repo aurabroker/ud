@@ -140,6 +140,28 @@ więc wpis z wąskim źródłem dostaje pod nazwą -1600 plik węższy
 (w-pracy-duzo-wypadkow: 800×600 — za mało na dużą miniaturę w Discover). Do 21.10.2026 karta OG wskazywała plik, którego nie było, na 34
 stronach. Pilnuje tego `test/og.spec.js`.
 
+**`/og-image.png` i ikony rastrowe — dla Facebooka (od 16.12.2026).** Stary
+serwis miał na stronie głównej `og:image` `/og-image.png`. Facebook trzyma
+kartę strony głównej w pamięci i jeszcze w grudniu pobierał ten adres 4–8 razy
+dziennie, dostawał 404 i przy wklejonym linku pokazywał ikonę zastępczą zamiast
+zdjęcia. Pytał też o `/favicon.ico`, `/favicon.png` i `/apple-touch-icon.png`
+(portal miał tylko SVG, którego Facebook nie czyta). Wszystkie cztery robi
+`node scripts/ikony.mjs` z `favicon.svg` i `og-domyslny.jpg` — **nazwy
+`og-image.png` nie usuwaj**, a po nowej karcie uruchom skrypt ponownie
+(`og.spec.js` porównuje piksele obu plików). Odświeżenie tytułu i opisu karty
+w pamięci Facebooka robi tylko właściciel: Sharing Debugger → adres → „Scrape
+Again”. `/formularz`, `/thankyou`, `/opinia` (stare adresy bez `.html`)
+przekierowują jak ich wersje `.html`.
+
+**Przed domeną stoją dwa workery spoza repozytorium** (sprawdzone 16.12.2026
+przez konektor Cloudflare): trasa `utratadochodu.pl/*` →
+`aura-analytics-collector` (pomiar odsłon do Analytics Engine, wstrzykuje
+`<script src="/__vitals.js" defer>` do każdej strony HTML i obsługuje
+`/__vitals`), a `hub.utratadochodu.pl` → `utratadochodu-linki` (krótkie linki
+`/l/<slug>` z HUB-a, 302 na stronę z UTM-ami; każdy inny adres 301 na stronę
+główną). Testy portalu ich nie widzą — zmiana w nich nie przechodzi przez
+build ani bramę.
+
 **Węzeł firmy w JSON-LD ma `logo`** (od 29.11.2026, po audycie Ahrefs
 „Organization schema missing or incomplete"): `LOGO` w `src/lib/seo.ts` to
 ten sam PNG co w mailach, `public/email/logo-utratadochodu.png` (621 × 132,
