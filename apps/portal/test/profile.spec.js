@@ -7,7 +7,7 @@ import { PROFILE } from '../src/lib/firma.ts';
 /**
  * Profile w mediach społecznościowych — stopka i `sameAs` (od 17.12.2026).
  *
- * Adresy pochodzą z kanałów podpiętych w Buffer (Facebook, TikTok) i ze strony
+ * Adresy pochodzą z kanałów podpiętych w Buffer (Facebook, TikTok, YouTube) i ze strony
  * LinkedIn, na którą przekierowuje linkedin.com/company/utratadochodu. Stary
  * serwis podawał w `sameAs` facebook.com/utratadochodu — to inna strona
  * („Kalety”, 2 obserwujących), nie ta, na której serwis publikuje.
@@ -27,7 +27,7 @@ function plikiHtml(katalog = DIST) {
 }
 
 /**
- * Skróty ścieżek SVG z paczek Simple Icons (facebook i tiktok z 15.22.0,
+ * Skróty ścieżek SVG z paczek Simple Icons (facebook, tiktok i youtube z 15.22.0,
  * linkedin z 10.4.0) — przypinają ikonę do sieci. Bez nich logo LinkedIna
  * przy odnośniku Facebooka przechodziło na zielono (przegląd z 17.12.2026).
  */
@@ -35,6 +35,7 @@ const SKROT_IKONY = {
   Facebook: '910dcaa575f731d3e2f1cadeb5a4fcbdcfa6d71ba3bd04c6d2734c4104bba816',
   TikTok: '4ad895b5783ca940f270665bef1210fb79a34e39c15a61b3aece0eac436c36d1',
   LinkedIn: '1b39e69f7e22d622f9cbd03aa94d6ec7006e4012069fa33001c5da71f2a224b4',
+  YouTube: '8142fbc0e697bc1b23da1342009a4d68d4f9cdc3bfa55c292e0f4f00f5e1c9bf',
 };
 
 /** Odnośniki z listy profili w stopce: [adres, nazwa sieci, ścieżka ikony]. */
@@ -48,9 +49,9 @@ function profileWStopce(html) {
 
 const OCZEKIWANE = PROFILE.map((p) => [p.url, p.siec, p.ikona]);
 
-test('trzy profile: Facebook, TikTok, LinkedIn — adresy https z własnych domen sieci', () => {
-  expect(PROFILE.map((p) => p.siec)).toEqual(['Facebook', 'TikTok', 'LinkedIn']);
-  const host = { Facebook: 'www.facebook.com', TikTok: 'www.tiktok.com', LinkedIn: 'www.linkedin.com' };
+test('cztery profile: Facebook, TikTok, LinkedIn, YouTube — adresy https z własnych domen sieci', () => {
+  expect(PROFILE.map((p) => p.siec)).toEqual(['Facebook', 'TikTok', 'LinkedIn', 'YouTube']);
+  const host = { Facebook: 'www.facebook.com', TikTok: 'www.tiktok.com', LinkedIn: 'www.linkedin.com', YouTube: 'www.youtube.com' };
   for (const p of PROFILE) {
     const u = new URL(p.url);
     expect(u.protocol, p.siec).toBe('https:');
@@ -70,7 +71,7 @@ test('nie wskazujemy cudzej strony facebook.com/utratadochodu', () => {
   }
 });
 
-test('każda strona ma w stopce trzy profile, z nazwą sieci dla czytnika ekranu i ikoną tej sieci', () => {
+test('każda strona ma w stopce wszystkie profile, z nazwą sieci dla czytnika ekranu i ikoną tej sieci', () => {
   // Strona bez stopki to też błąd — wcześniej była pomijana po cichu
   // i usunięcie całej stopki przechodziło na zielono (przegląd z 17.12.2026).
   const pliki = plikiHtml();

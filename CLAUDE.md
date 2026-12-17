@@ -163,10 +163,11 @@ główną). Testy portalu ich nie widzą — zmiana w nich nie przechodzi przez
 build ani bramę.
 
 **Profile w mediach społecznościowych — `PROFILE` w `src/lib/firma.ts`** (od
-17.12.2026): Facebook, TikTok i LinkedIn jako ikony w stopce każdej strony
-(PL i UK) i te same adresy w `sameAs` węzła firmy. Adresy wzięte ze źródła,
-nie zgadnięte: Facebook i TikTok — `externalLink` kanałów w Buffer (konto
-serwisu), LinkedIn — strona „Ubezpieczenie utraty dochodu dla wymagających!”
+17.12.2026): Facebook, TikTok, LinkedIn i YouTube jako ikony w stopce każdej
+strony (PL i UK) i te same adresy w `sameAs` węzła firmy. Adresy wzięte ze
+źródła, nie zgadnięte: Facebook, TikTok i YouTube — `externalLink` kanałów
+w Buffer (konto serwisu; YouTube pod identyfikatorem kanału `UC…`, nie pod
+zmienną nazwą `@`), LinkedIn — strona „Ubezpieczenie utraty dochodu dla wymagających!”
 (showcase Aura Expert), na którą przekierowuje linkedin.com/company/utratadochodu.
 **`facebook.com/utratadochodu` to INNA strona** („Kalety”, 2 obserwujących,
 kto ją prowadzi — nie wiadomo), choć stary serwis miał ją w `sameAs`; strona,
