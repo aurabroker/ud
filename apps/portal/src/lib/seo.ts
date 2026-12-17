@@ -12,7 +12,7 @@
  *   Rozjazd między jednym a drugim Google traktuje jak spam, a model jak
  *   powód do nieufności wobec całej strony.
  */
-import { FIRMA, SERWIS } from './firma';
+import { FIRMA, PROFILE, SERWIS } from './firma';
 import { EKSPERT } from './ekspert';
 
 export type Okruszek = { nazwa: string; url: string };
@@ -69,6 +69,8 @@ export function organizacja() {
     ],
     areaServed: { '@type': 'Country', name: 'Polska' },
     knowsLanguage: 'pl',
+    // Te same profile co w stopce (PROFILE w lib/firma.ts).
+    sameAs: PROFILE.map((p) => p.url),
   };
 }
 

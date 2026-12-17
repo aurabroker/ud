@@ -162,6 +162,24 @@ przez konektor Cloudflare): trasa `utratadochodu.pl/*` →
 główną). Testy portalu ich nie widzą — zmiana w nich nie przechodzi przez
 build ani bramę.
 
+**Profile w mediach społecznościowych — `PROFILE` w `src/lib/firma.ts`** (od
+17.12.2026): Facebook, TikTok i LinkedIn jako ikony w stopce każdej strony
+(PL i UK) i te same adresy w `sameAs` węzła firmy. Adresy wzięte ze źródła,
+nie zgadnięte: Facebook i TikTok — `externalLink` kanałów w Buffer (konto
+serwisu), LinkedIn — strona „Ubezpieczenie utraty dochodu dla wymagających!”
+(showcase Aura Expert), na którą przekierowuje linkedin.com/company/utratadochodu.
+**`facebook.com/utratadochodu` to INNA strona** („Kalety”, 2 obserwujących,
+kto ją prowadzi — nie wiadomo), choć stary serwis miał ją w `sameAs`; strona,
+na której serwis publikuje, ma numer `108001474896149` i nie ma nazwy
+w adresie. Zapytanie z serwera bez logowania Facebook przekierował pod tym
+numerem na ekran logowania — sprawdza to właściciel w oknie prywatnym; gdy
+strona dostanie nazwę, wpisz ją w `PROFILE`. Nowa sieć albo nowy adres = wpis
+w `PROFILE`. Ikona to atrybut `d` z `package/icons/<sieć>.svg` paczki
+`npm pack simple-icons@<wersja>` (LinkedIn jest w paczkach do 13.x), wycięty
+programem i przypięty skrótem SHA-256 w teście — nie przepisuj ścieżki ręcznie
+(przy pierwszym podejściu ręczna kopia TikToka zgubiła dwie kropki). Pilnuje
+tego `test/profile.spec.js`.
+
 **Węzeł firmy w JSON-LD ma `logo`** (od 29.11.2026, po audycie Ahrefs
 „Organization schema missing or incomplete"): `LOGO` w `src/lib/seo.ts` to
 ten sam PNG co w mailach, `public/email/logo-utratadochodu.png` (621 × 132,
