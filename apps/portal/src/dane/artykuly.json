@@ -3,6 +3,19 @@
   "zrodlo": "aura_articles (status=published, platforms zawiera UtrataDochodu.pl); zdjęcia z preview_image_800/1600",
   "artykuly": [
     {
+      "slug": "wypadek-w-domu-w-swieta-ubezpieczenie-od-utraty-dochodu",
+      "tytul": "Czy prywatne L4 zapłaci po wypadku w domu w święta?",
+      "zajawka": "Tak. Skaleczenie przy krojeniu, oparzenie czy upadek z drabiny przy choince to dla polisy od utraty dochodu nieszczęśliwy wypadek jak każdy inny. Prywatne L4 płaci, gdy przez uraz nie możesz pracować w swoim zawodzie dłużej niż okres wyczekiwania.",
+      "tagi": [
+        "OWU",
+        "wypadki w domu"
+      ],
+      "opublikowano": "2026-12-23T06:00:00Z",
+      "utworzono": "2026-12-23T06:00:00Z",
+      "obraz": "https://kukvgsjrmrqtzhkszzum.supabase.co/storage/v1/object/public/article-images/normalized/wypadek-w-domu-w-swieta-ubezpieczenie-od-utraty-dochodu-cover-800.webp",
+      "obrazDuzy": "https://kukvgsjrmrqtzhkszzum.supabase.co/storage/v1/object/public/article-images/normalized/wypadek-w-domu-w-swieta-ubezpieczenie-od-utraty-dochodu-cover-1600.webp"
+    },
+    {
       "slug": "narty-snowboard-ubezpieczenie-od-utraty-dochodu",
       "tytul": "Czy prywatne L4 zapłaci po wypadku na nartach lub snowboardzie?",
       "zajawka": "Tak, jeśli wypadek zdarzył się na wyznaczonej trasie: prywatne L4, czyli polisa od utraty dochodu, płaci wtedy co miesiąc po okresie wyczekiwania. Po zjeździe poza trasą płaci tylko, gdy obejmuje to polisa.",
